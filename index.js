@@ -1,5 +1,5 @@
 /**
- * Host half of `dsh-atelier`.
+ * Host half of `@aurora0/dsh-atelier`.
  *
  * Only one of the four things this bundle carries — the session motion, the
  * aside session tab, the appearance switch and the brand splash — needs the
@@ -16,12 +16,12 @@
  * baked into the body script, so the splash does not depend on the frontend's
  * internal asset hashes or on a font being loaded.
  *
- * @module dsh-atelier
+ * @module @aurora0/dsh-atelier
  */
 import { readFileSync } from 'node:fs'
 
 /** Stable Cordis plugin name; the Loader row resolves it. */
-export const name = 'dsh-atelier'
+export const name = '@aurora0/dsh-atelier'
 
 /** Inline style row: the splash layout, palette fallbacks and easing timeline. */
 const STYLE = readFileSync(new URL('./browser/splash.css', import.meta.url), 'utf8')
@@ -41,7 +41,7 @@ const WORDMARK_SVG = readFileSync(new URL('./browser/wordmark.svg', import.meta.
  * @returns {string} script with the literal in place.
  */
 function substitute(source, token, value) {
-  if (!source.includes(token)) throw new Error(`dsh-atelier: ${token} missing from browser/splash.js`)
+  if (!source.includes(token)) throw new Error(`@aurora0/dsh-atelier: ${token} missing from browser/splash.js`)
   return source.replace(token, JSON.stringify(value))
 }
 
@@ -61,5 +61,5 @@ export function apply(ctx) {
       { kind: 'style', text: STYLE },
       { kind: 'script', placement: 'body', text: BODY },
     )
-  }), 'dsh-atelier')
+  }), '@aurora0/dsh-atelier')
 }

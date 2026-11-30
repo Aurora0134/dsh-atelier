@@ -2,4 +2,4 @@
 # Host resolves the module and the Plugin Manager lists it as this bundle's.
 - insert:
     - id: atelier
-      name: dsh-atelier
+      name: "@aurora0/dsh-atelier"

@@ -1,6 +1,6 @@
 /**
- * Browser half of the dsh-atelier bundle. The Host serves this file as
- * `/plugins/dsh-atelier/client.js` and the page registers it as one lazy module
+ * Browser half of the @aurora0/dsh-atelier bundle. The Host serves this file as
+ * `/plugins/@aurora0/dsh-atelier/client.js` and the page registers it as one lazy module
  * factory; the registration id equals the package name so the boot graph row and
  * this factory line up.
  *
@@ -27,14 +27,14 @@
  */
 
 window.__ModuleLoader__.load({
-  id: 'dsh-atelier',
+  id: '@aurora0/dsh-atelier',
   factory(require) {
     const React = require('react');
     const primitives = require('@deepseek-ai/dsh-client-ui-primitives');
 
     const h = React.createElement;
 
-    const PLUGIN_ID = 'dsh-atelier';
+    const PLUGIN_ID = '@aurora0/dsh-atelier';
     /** Row name: the patch row's id and the prefix of this file's effect labels. */
     const ROW_NAME = 'atelier';
 

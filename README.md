@@ -45,7 +45,7 @@ Interface craft for DeepSeek Harness (DSH): session motion, an aside session tab
 | --- | --- | --- |
 | `index.js` | 插件包入口，向 `webserver/index-inject` 注入开屏样式与脚本 | 宿主侧（Node） |
 | `browser/splash.css`、`browser/splash.js`、`browser/*.svg` | 品牌开屏样式、编排脚本与矢量图形 | 浏览器首帧前 |
-| `client.js` | 客户端模块，在同一注册 ID（`dsh-atelier`）下分段启动 `motion` / `aside` / `theme` | 浏览器侧 |
+| `client.js` | 客户端模块，在同一注册 ID（`@aurora0/dsh-atelier`）下分段启动 `motion` / `aside` / `theme` | 浏览器侧 |
 | `cordis.patch.yml` | Cordis bundle patch 清单，声明 `atelier` 插件行 | 宿主加载器 |
 | `locale/en.json`、`locale/zh.json` | 插件管理页的标题与简介元信息 | 插件管理界面 |
 | `icon.svg` | 插件管理页展示图标 | 插件管理界面 |
@@ -61,6 +61,7 @@ Interface craft for DeepSeek Harness (DSH): session motion, an aside session tab
 1. 打开 DSH 左侧栏的 **插件** 页面。
 2. 点击 **添加插件**（如有方式选择弹窗，选择 **安装第三方插件**）。
 3. 输入包名或来源地址并点击 **安装**：
+   - 从 npm 安装：`@aurora0/dsh-atelier`
    - 从 GitHub 安装：`github:Aurora0134/dsh-atelier`（或 `https://github.com/Aurora0134/dsh-atelier`，推荐锁定具体发布 tag 或 commit）
    - 或输入已克隆到本机的仓库**绝对路径**（例如 `/path/to/dsh-atelier`），或本地 `.tgz` 压缩包**绝对路径**。
 4. 安装完成后点击 **立即启用**（本包为纯静态 JS/CSS/SVG 资源分发，无原生编译或 `prepare` 构建脚本）。
@@ -69,12 +70,12 @@ Interface craft for DeepSeek Harness (DSH): session motion, an aside session tab
 
 ### 启用与禁用
 
-- 前往左侧栏 **插件 → 已安装插件**，切换 `dsh-atelier` 的启用开关即可启用或停用（也可以在 `dsh-atelier` 详情页切换开关）。
+- 前往左侧栏 **插件 → 已安装插件**，切换 `@aurora0/dsh-atelier` 的启用开关即可启用或停用（也可以在 `@aurora0/dsh-atelier` 详情页切换开关）。
 - 停用不卸载依赖；在启用了 HMR 的环境中，客户端三项能力（`motion` / `aside` / `theme`）会立即卸载并恢复原生界面，宿主侧开屏注入需刷新页面或重启 DSH 后生效。
 
 ### 移除
 
-1. 在左侧栏 **插件 → 已安装插件** 中打开 `dsh-atelier` 详情页。
+1. 在左侧栏 **插件 → 已安装插件** 中打开 `@aurora0/dsh-atelier` 详情页。
 2. 点击 **卸载** 并在确认弹窗中确认卸载。
 
 ---
