@@ -35,6 +35,8 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     const PLUGIN_ID = '@aurora0/dsh-atelier';
+    const THEME_HALO_CLASS = 'atelier-theme-halo';
+    const isThemeHalo = (node) => node.nodeType === Node.ELEMENT_NODE && node.classList.contains(THEME_HALO_CLASS);
     /** Row name: the patch row's id and the prefix of this file's effect labels. */
     const ROW_NAME = 'atelier';
 
@@ -875,10 +877,11 @@ window.__ModuleLoader__.load({
       const scan = () => {
         scheduled = false;
         for (const el of document.querySelectorAll('[data-variant="think"]')) {
-          if (touched.has(el) || folding.has(el) || !isVisible(el)) continue;
+          if (touched.has(el) || folding.has(el)) continue;
           const running = el.getAttribute('data-state') === 'running';
           const expanded = el.hasAttribute('data-expanded');
-          if (running === expanded) continue;
+          // Stable and user-owned rows do not need a synchronous layout read.
+          if (running === expanded || (!running && !openedByPlugin.has(el)) || !isVisible(el)) continue;
           const row = disclosureRow(el);
           if (row === null) continue;
           if (running) {
@@ -937,7 +940,6 @@ window.__ModuleLoader__.load({
             }
             continue;
           }
-          if (!openedByPlugin.has(el)) continue;
           if (el.querySelector('[data-session-motion-read]') !== null) continue;
           foldRow(el, row, true);
         }
@@ -972,7 +974,7 @@ window.__ModuleLoader__.load({
 
       const observer = new MutationObserver((records) => {
         for (const record of records) {
-          if (record.type === 'attributes' || record.addedNodes.length > 0) {
+          if (record.type === 'attributes' || Array.from(record.addedNodes).some(node => !isThemeHalo(node))) {
             schedule();
             return;
           }
@@ -2984,9 +2986,9 @@ html[${THEME_VT_ATTR}]::view-transition-new(atelier-theme-halo) {
           }
         }
 
-        function spawnHalo(x, y) {
+        function spawnHalo(x, y, retainForTransition = false) {
           const halo = document.createElement('span');
-          halo.className = 'atelier-theme-halo';
+          halo.className = THEME_HALO_CLASS;
           halo.setAttribute('aria-hidden', 'true');
           halo.style.left = x + 'px';
           halo.style.top = y + 'px';
@@ -3006,7 +3008,9 @@ html[${THEME_VT_ATTR}]::view-transition-new(atelier-theme-halo) {
               if (activeHalo === halo) activeHalo = null;
               halo.remove();
             };
-            anim.onfinish = removeHalo;
+            // An active view transition still references this named element.
+            // Keep the finished (transparent) layer until the circular wipe ends.
+            if (!retainForTransition) anim.onfinish = removeHalo;
             anim.oncancel = removeHalo;
           } else {
             activeHalo = null;
@@ -3018,6 +3022,7 @@ html[${THEME_VT_ATTR}]::view-transition-new(atelier-theme-halo) {
           const current = theme.getTheme();
           const nextId = current.active.colorScheme === 'dark' ? 'light' : 'dark';
           const toDark = nextId === 'dark';
+          const token = ++transitionToken;
 
           if (activeTransition !== null) {
             try {
@@ -3035,14 +3040,16 @@ html[${THEME_VT_ATTR}]::view-transition-new(atelier-theme-halo) {
             return;
           }
 
-          const rect = button !== null ? button.getBoundingClientRect() : null;
-          const hasBox = rect !== null && rect.width > 0 && rect.height > 0;
-          const x = hasBox ? rect.left + rect.width / 2 : window.innerWidth / 2;
-          const y = hasBox ? rect.top + rect.height / 2 : window.innerHeight / 2;
-          const endRadius = Math.hypot(
-            Math.max(x, window.innerWidth - x),
-            Math.max(y, window.innerHeight - y)
-          );
+          const viewport = window.visualViewport;
+          const width = Math.max(window.innerWidth, (viewport?.offsetLeft ?? 0) + (viewport?.width ?? 0));
+          const height = Math.max(window.innerHeight, (viewport?.offsetTop ?? 0) + (viewport?.height ?? 0));
+          const iconRect = button?.querySelector('.atelier-theme-toggle__svg')?.getBoundingClientRect();
+          const rect = iconRect?.width > 0 && iconRect.height > 0 ? iconRect : button?.getBoundingClientRect();
+          const x = rect?.width > 0 ? rect.left + rect.width / 2 : width / 2;
+          const y = rect?.height > 0 ? rect.top + rect.height / 2 : height / 2;
+          // The capture can have fractional CSS dimensions. Round outward and
+          // leave a pixel for the antialiased clip edge at the farthest corner.
+          const endRadius = Math.ceil(Math.hypot(Math.max(x, width - x), Math.max(y, height - y))) + 1;
 
           if (typeof document.startViewTransition !== 'function') {
             theme.setTheme(nextId);
@@ -3051,15 +3058,15 @@ html[${THEME_VT_ATTR}]::view-transition-new(atelier-theme-halo) {
             return;
           }
 
-          const token = ++transitionToken;
           document.documentElement.setAttribute(THEME_VT_ATTR, '');
 
           let transition;
           try {
             transition = document.startViewTransition(() => {
               theme.setTheme(nextId);
+              if (token !== transitionToken || activeTransition !== transition) return;
               playIconMorph(toDark);
-              spawnHalo(x, y);
+              spawnHalo(x, y, true);
             });
           } catch {
             document.documentElement.removeAttribute(THEME_VT_ATTR);
@@ -3186,7 +3193,9 @@ html[${THEME_VT_ATTR}]::view-transition-new(atelier-theme-halo) {
         };
 
         const resize = new ResizeObserver(schedule);
-        const mutations = new MutationObserver(schedule);
+        const mutations = new MutationObserver((records) => {
+          if (records.some(record => [...record.addedNodes, ...record.removedNodes].some(node => !isThemeHalo(node)))) schedule();
+        });
 
         scoped.effect(() => {
           mutations.observe(document.documentElement, { childList: true, subtree: true });
