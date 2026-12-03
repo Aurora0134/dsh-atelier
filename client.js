@@ -2641,6 +2641,12 @@ window.__ModuleLoader__.load({
 
     const THEME_LOCALE_NS = 'themeToggle';
     const THEME_STYLE_MARK = 'data-atelier-theme-toggle';
+    const THEME_VT_ATTR = 'data-atelier-theme-vt';
+    const THEME_WIPE_MS = 520;
+    const THEME_WIPE_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
+    const THEME_HALO_MS = 500;
+    const THEME_HALO_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    const THEME_RAY_EASE_OUT = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 
     const THEME_ZH = {
       'toggle.toDark': '切换到深色外观',
@@ -2651,9 +2657,31 @@ window.__ModuleLoader__.load({
       'toggle.toLight': 'Switch to light appearance'
     };
 
-    /* Sun: a large disc with eight short rays filling the icon centre. */
-    const THEME_SUN = '<svg class="atelier-theme-toggle__sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.35 5.35l1.56 1.56M18.65 18.65l-1.56-1.56M5.35 18.65l1.56-1.56M18.65 5.35l-1.56 1.56"/></svg>';
-    const THEME_MOON = '<svg class="atelier-theme-toggle__moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.4 14.2A8.6 8.6 0 0 1 9.8 3.6a8.6 8.6 0 1 0 10.6 10.6z"/></svg>';
+    /* Equal-topology 4-cubic paths so the solar disc and lunar crescent morph cleanly. */
+    const THEME_SUN_BODY_PATH = 'M10.6 6.99C6.77 8.07 5.51 12.87 8.32 15.68C11.13 18.49 15.93 17.23 17.01 13.4C17.51 11.59 17.01 9.65 15.68 8.32C14.35 6.99 12.41 6.49 10.6 6.99Z';
+    const THEME_MOON_BODY_PATH = 'M9.8 3.6C3.47 5.37 1.39 13.31 6.04 17.96C10.69 22.61 18.63 20.53 20.4 14.2C17.41 15.04 14.2 14.2 12 12C9.8 9.8 8.96 6.59 9.8 3.6Z';
+
+    const THEME_GLYPH_SVG =
+      '<span class="atelier-theme-toggle__glyph" aria-hidden="true">' +
+      '<svg class="atelier-theme-toggle__svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<g class="atelier-theme-toggle__rays">' +
+      '<g class="atelier-theme-toggle__rays-cardinal">' +
+      '<path pathLength="1" d="M12 4.8V2.6"/>' +
+      '<path pathLength="1" d="M12 19.2V21.4"/>' +
+      '<path pathLength="1" d="M4.8 12H2.6"/>' +
+      '<path pathLength="1" d="M19.2 12H21.4"/>' +
+      '</g>' +
+      '<g class="atelier-theme-toggle__rays-diagonal">' +
+      '<path pathLength="1" d="M6.91 6.91L5.35 5.35"/>' +
+      '<path pathLength="1" d="M17.09 17.09L18.65 18.65"/>' +
+      '<path pathLength="1" d="M6.91 17.09L5.35 18.65"/>' +
+      '<path pathLength="1" d="M17.09 6.91L18.65 5.35"/>' +
+      '</g>' +
+      '</g>' +
+      '<path class="atelier-theme-toggle__body" d="' + THEME_SUN_BODY_PATH + '"/>' +
+      '<path class="atelier-theme-toggle__spark" d="M17.6 4.4L18.18 5.92L19.7 6.5L18.18 7.08L17.6 8.6L17.02 7.08L15.5 6.5L17.02 5.92Z" fill="currentColor" stroke="none"/>' +
+      '</svg>' +
+      '</span>';
 
     /*
      * Sizes and radii follow the sidebar's own icon button: 28px with 8px
@@ -2682,7 +2710,14 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
 }
-.atelier-theme-toggle svg { display: block; width: 16px; height: 16px; }
+.atelier-theme-toggle__glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+.atelier-theme-toggle svg { display: block; width: 16px; height: 16px; overflow: visible; }
 @media (hover: hover) {
   .atelier-theme-toggle:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
 }
@@ -2690,8 +2725,42 @@ window.__ModuleLoader__.load({
   outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: -2px;
 }
-.atelier-theme-toggle[data-scheme='light'] .atelier-theme-toggle__moon,
-.atelier-theme-toggle[data-scheme='dark'] .atelier-theme-toggle__sun { display: none; }
+.atelier-theme-toggle__rays,
+.atelier-theme-toggle__body,
+.atelier-theme-toggle__spark {
+  transform-box: view-box;
+}
+.atelier-theme-toggle__rays,
+.atelier-theme-toggle__body {
+  transform-origin: 12px 12px;
+}
+.atelier-theme-toggle__spark {
+  transform-origin: 17.6px 6.5px;
+}
+.atelier-theme-toggle__rays path {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+}
+.atelier-theme-toggle[data-scheme='light'] .atelier-theme-toggle__rays {
+  opacity: 1;
+}
+.atelier-theme-toggle[data-scheme='light'] .atelier-theme-toggle__rays path {
+  stroke-dashoffset: 0;
+}
+.atelier-theme-toggle[data-scheme='light'] .atelier-theme-toggle__spark {
+  opacity: 0;
+  transform: scale(0);
+}
+.atelier-theme-toggle[data-scheme='dark'] .atelier-theme-toggle__rays {
+  opacity: 0;
+}
+.atelier-theme-toggle[data-scheme='dark'] .atelier-theme-toggle__rays path {
+  stroke-dashoffset: 1;
+}
+.atelier-theme-toggle[data-scheme='dark'] .atelier-theme-toggle__spark {
+  opacity: 0.92;
+  transform: scale(1);
+}
 .atelier-theme-toggle[data-placement='rail'] {
   position: static;
   transform: none;
@@ -2701,7 +2770,63 @@ window.__ModuleLoader__.load({
   border-radius: var(--dsw-radius-md);
   color: var(--dsw-alias-label-primary);
 }
+.atelier-theme-toggle[data-placement='rail'] .atelier-theme-toggle__glyph,
 .atelier-theme-toggle[data-placement='rail'] svg { width: 18px; height: 18px; }
+.atelier-theme-halo {
+  position: fixed;
+  width: 64px;
+  height: 64px;
+  margin-left: -32px;
+  margin-top: -32px;
+  border-radius: 9999px;
+  box-sizing: border-box;
+  border: 1.5px solid color-mix(in oklab, var(--dsw-alias-label-primary) 34%, transparent);
+  box-shadow: 0 0 12px 0 color-mix(in oklab, var(--dsw-alias-brand-primary, var(--dsw-alias-label-primary)) 22%, transparent);
+  pointer-events: none;
+  z-index: 2147483000;
+}
+html[${THEME_VT_ATTR}]::view-transition-group(root) {
+  z-index: 1;
+}
+html[${THEME_VT_ATTR}]::view-transition-old(root),
+html[${THEME_VT_ATTR}]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[${THEME_VT_ATTR}]::view-transition-old(root) {
+  z-index: 1;
+}
+html[${THEME_VT_ATTR}]::view-transition-new(root) {
+  z-index: 2;
+}
+html[${THEME_VT_ATTR}] .atelier-theme-toggle__glyph {
+  view-transition-name: atelier-theme-icon;
+}
+html[${THEME_VT_ATTR}]::view-transition-group(atelier-theme-icon) {
+  animation-duration: 0ms;
+  z-index: 3;
+}
+html[${THEME_VT_ATTR}]::view-transition-old(atelier-theme-icon) {
+  display: none;
+}
+html[${THEME_VT_ATTR}]::view-transition-new(atelier-theme-icon) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[${THEME_VT_ATTR}] .atelier-theme-halo {
+  view-transition-name: atelier-theme-halo;
+}
+html[${THEME_VT_ATTR}]::view-transition-group(atelier-theme-halo) {
+  animation-duration: 0ms;
+  z-index: 3;
+}
+html[${THEME_VT_ATTR}]::view-transition-old(atelier-theme-halo) {
+  display: none;
+}
+html[${THEME_VT_ATTR}]::view-transition-new(atelier-theme-halo) {
+  animation: none;
+  mix-blend-mode: normal;
+}
 `;
 
     /**
@@ -2735,12 +2860,245 @@ window.__ModuleLoader__.load({
         }, 'atelier theme: styles');
 
         let button = null;
+        let bodyPath = null;
+        let raysGroup = null;
+        let cardinalPaths = [];
+        let diagonalPaths = [];
+        let sparkPath = null;
         let anchor = null;
         let row = null;
         let trigger = null;
         let observed = null;
         let frame = 0;
+        let activeTransition = null;
+        let activeAnims = [];
+        let activeHalo = null;
+        let transitionToken = 0;
         let unsubscribeLocale = () => {};
+
+        function cancelActiveEffects() {
+          for (const anim of activeAnims) {
+            try {
+              anim.cancel();
+            } catch {
+              /* Already finished or detached. */
+            }
+          }
+          activeAnims = [];
+          if (activeHalo !== null) {
+            activeHalo.remove();
+            activeHalo = null;
+          }
+        }
+
+        function trackAnim(el, keyframes, options) {
+          if (el === null || typeof el.animate !== 'function') return null;
+          try {
+            const anim = el.animate(keyframes, options);
+            activeAnims.push(anim);
+            return anim;
+          } catch {
+            return null;
+          }
+        }
+
+        function playIconMorph(toDark) {
+          if (bodyPath === null || raysGroup === null || sparkPath === null) return;
+          if (toDark) {
+            trackAnim(
+              bodyPath,
+              [
+                { d: 'path("' + THEME_SUN_BODY_PATH + '")', transform: 'rotate(0deg) scale(1)', offset: 0 },
+                { d: 'path("' + THEME_SUN_BODY_PATH + '")', transform: 'rotate(-8deg) scale(0.92)', offset: 0.12 },
+                { d: 'path("' + THEME_MOON_BODY_PATH + '")', transform: 'rotate(-16deg) scale(1.04)', offset: 0.72 },
+                { d: 'path("' + THEME_MOON_BODY_PATH + '")', transform: 'rotate(0deg) scale(1)', offset: 1 }
+              ],
+              { duration: THEME_WIPE_MS, easing: THEME_WIPE_EASING, fill: 'none' }
+            );
+            trackAnim(
+              raysGroup,
+              [{ transform: 'rotate(0deg)', opacity: 1 }, { transform: 'rotate(-36deg)', opacity: 0 }],
+              { duration: 240, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'both' }
+            );
+            for (const path of diagonalPaths) {
+              trackAnim(path, [{ strokeDashoffset: 0 }, { strokeDashoffset: 1 }], {
+                duration: 210,
+                easing: 'cubic-bezier(0.4, 0, 1, 1)',
+                fill: 'both'
+              });
+            }
+            for (const path of cardinalPaths) {
+              trackAnim(path, [{ strokeDashoffset: 0 }, { strokeDashoffset: 1 }], {
+                duration: 210,
+                delay: 35,
+                easing: 'cubic-bezier(0.4, 0, 1, 1)',
+                fill: 'both'
+              });
+            }
+            trackAnim(
+              sparkPath,
+              [
+                { opacity: 0, transform: 'scale(0) rotate(-45deg)' },
+                { opacity: 0.92, transform: 'scale(1.16) rotate(8deg)', offset: 0.75 },
+                { opacity: 0.92, transform: 'scale(1) rotate(0deg)', offset: 1 }
+              ],
+              { duration: 280, delay: 240, easing: THEME_RAY_EASE_OUT, fill: 'backwards' }
+            );
+            return;
+          }
+
+          trackAnim(
+            sparkPath,
+            [{ opacity: 0.92, transform: 'scale(1) rotate(0deg)' }, { opacity: 0, transform: 'scale(0) rotate(35deg)' }],
+            { duration: 150, easing: 'ease-in', fill: 'both' }
+          );
+          trackAnim(
+            bodyPath,
+            [
+              { d: 'path("' + THEME_MOON_BODY_PATH + '")', transform: 'rotate(0deg) scale(1)', offset: 0 },
+              { d: 'path("' + THEME_SUN_BODY_PATH + '")', transform: 'rotate(24deg) scale(1.06)', offset: 0.65 },
+              { d: 'path("' + THEME_SUN_BODY_PATH + '")', transform: 'rotate(0deg) scale(1)', offset: 1 }
+            ],
+            { duration: 480, easing: THEME_WIPE_EASING, fill: 'none' }
+          );
+          trackAnim(
+            raysGroup,
+            [{ transform: 'rotate(-36deg)', opacity: 0 }, { transform: 'rotate(0deg)', opacity: 1 }],
+            { duration: 380, delay: 140, easing: THEME_WIPE_EASING, fill: 'backwards' }
+          );
+          for (const path of cardinalPaths) {
+            trackAnim(path, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
+              duration: 300,
+              delay: 160,
+              easing: THEME_RAY_EASE_OUT,
+              fill: 'backwards'
+            });
+          }
+          for (const path of diagonalPaths) {
+            trackAnim(path, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
+              duration: 300,
+              delay: 215,
+              easing: THEME_RAY_EASE_OUT,
+              fill: 'backwards'
+            });
+          }
+        }
+
+        function spawnHalo(x, y) {
+          const halo = document.createElement('span');
+          halo.className = 'atelier-theme-halo';
+          halo.setAttribute('aria-hidden', 'true');
+          halo.style.left = x + 'px';
+          halo.style.top = y + 'px';
+          document.body.appendChild(halo);
+          activeHalo = halo;
+          const anim = trackAnim(
+            halo,
+            [
+              { transform: 'scale(0.36)', opacity: 0.9, offset: 0 },
+              { transform: 'scale(0.88)', opacity: 0.45, offset: 0.45 },
+              { transform: 'scale(1.18)', opacity: 0, offset: 1 }
+            ],
+            { duration: THEME_HALO_MS, easing: THEME_HALO_EASING, fill: 'both' }
+          );
+          if (anim !== null) {
+            const removeHalo = () => {
+              if (activeHalo === halo) activeHalo = null;
+              halo.remove();
+            };
+            anim.onfinish = removeHalo;
+            anim.oncancel = removeHalo;
+          } else {
+            activeHalo = null;
+            halo.remove();
+          }
+        }
+
+        function toggleThemeWithMotion() {
+          const current = theme.getTheme();
+          const nextId = current.active.colorScheme === 'dark' ? 'light' : 'dark';
+          const toDark = nextId === 'dark';
+
+          if (activeTransition !== null) {
+            try {
+              activeTransition.skipTransition();
+            } catch {
+              /* Already finished or skipped. */
+            }
+            activeTransition = null;
+          }
+          cancelActiveEffects();
+          document.documentElement.removeAttribute(THEME_VT_ATTR);
+
+          if (prefersReducedMotion() || document.visibilityState === 'hidden') {
+            theme.setTheme(nextId);
+            return;
+          }
+
+          const rect = button !== null ? button.getBoundingClientRect() : null;
+          const hasBox = rect !== null && rect.width > 0 && rect.height > 0;
+          const x = hasBox ? rect.left + rect.width / 2 : window.innerWidth / 2;
+          const y = hasBox ? rect.top + rect.height / 2 : window.innerHeight / 2;
+          const endRadius = Math.hypot(
+            Math.max(x, window.innerWidth - x),
+            Math.max(y, window.innerHeight - y)
+          );
+
+          if (typeof document.startViewTransition !== 'function') {
+            theme.setTheme(nextId);
+            playIconMorph(toDark);
+            spawnHalo(x, y);
+            return;
+          }
+
+          const token = ++transitionToken;
+          document.documentElement.setAttribute(THEME_VT_ATTR, '');
+
+          let transition;
+          try {
+            transition = document.startViewTransition(() => {
+              theme.setTheme(nextId);
+              playIconMorph(toDark);
+              spawnHalo(x, y);
+            });
+          } catch {
+            document.documentElement.removeAttribute(THEME_VT_ATTR);
+            cancelActiveEffects();
+            theme.setTheme(nextId);
+            return;
+          }
+
+          activeTransition = transition;
+          transition.ready.then(() => {
+            if (token !== transitionToken || activeTransition !== transition) return;
+            try {
+              const wipe = document.documentElement.animate(
+                {
+                  clipPath: [
+                    'circle(0px at ' + x + 'px ' + y + 'px)',
+                    'circle(' + endRadius + 'px at ' + x + 'px ' + y + 'px)'
+                  ]
+                },
+                {
+                  duration: THEME_WIPE_MS,
+                  easing: THEME_WIPE_EASING,
+                  pseudoElement: '::view-transition-new(root)',
+                  fill: 'both'
+                }
+              );
+              activeAnims.push(wipe);
+            } catch {
+              /* Pseudo-element animation unsupported; leave native completion. */
+            }
+          }).catch(() => {});
+
+          transition.finished.finally(() => {
+            if (token !== transitionToken) return;
+            if (activeTransition === transition) activeTransition = null;
+            document.documentElement.removeAttribute(THEME_VT_ATTR);
+            cancelActiveEffects();
+          });
+        }
 
         /** Repaint the glyph and accessible label for the current scheme. */
         function paint() {
@@ -2750,6 +3108,9 @@ window.__ModuleLoader__.load({
           button.dataset.scheme = dark ? 'dark' : 'light';
           button.setAttribute('aria-label', label);
           button.title = label;
+          if (bodyPath !== null) {
+            bodyPath.setAttribute('d', dark ? THEME_MOON_BODY_PATH : THEME_SUN_BODY_PATH);
+          }
         }
 
         /** Keep clear of trailing row controls (connection and update status). */
@@ -2796,11 +3157,13 @@ window.__ModuleLoader__.load({
             button = document.createElement('button');
             button.type = 'button';
             button.className = 'atelier-theme-toggle';
-            button.innerHTML = THEME_SUN + THEME_MOON;
-            button.addEventListener('click', () => {
-              const current = theme.getTheme();
-              theme.setTheme(current.active.colorScheme === 'dark' ? 'light' : 'dark');
-            });
+            button.innerHTML = THEME_GLYPH_SVG;
+            bodyPath = button.querySelector('.atelier-theme-toggle__body');
+            raysGroup = button.querySelector('.atelier-theme-toggle__rays');
+            cardinalPaths = Array.from(button.querySelectorAll('.atelier-theme-toggle__rays-cardinal path'));
+            diagonalPaths = Array.from(button.querySelectorAll('.atelier-theme-toggle__rays-diagonal path'));
+            sparkPath = button.querySelector('.atelier-theme-toggle__spark');
+            button.addEventListener('click', toggleThemeWithMotion);
           }
 
           button.dataset.placement = wide ? 'row' : 'rail';
@@ -2830,6 +3193,17 @@ window.__ModuleLoader__.load({
           schedule();
           unsubscribeLocale = scoped.locale.subscribe(paint);
           return () => {
+            ++transitionToken;
+            if (activeTransition !== null) {
+              try {
+                activeTransition.skipTransition();
+              } catch {
+                /* Already finished or skipped. */
+              }
+              activeTransition = null;
+            }
+            cancelActiveEffects();
+            document.documentElement.removeAttribute(THEME_VT_ATTR);
             mutations.disconnect();
             resize.disconnect();
             unsubscribeLocale();
@@ -2838,6 +3212,11 @@ window.__ModuleLoader__.load({
             if (trigger !== null) trigger.style.paddingRight = '';
             if (button !== null) button.remove();
             button = null;
+            bodyPath = null;
+            raysGroup = null;
+            cardinalPaths = [];
+            diagonalPaths = [];
+            sparkPath = null;
             anchor = null;
             row = null;
             trigger = null;
