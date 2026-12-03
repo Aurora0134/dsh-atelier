@@ -2643,8 +2643,7 @@ window.__ModuleLoader__.load({
     const THEME_STYLE_MARK = 'data-atelier-theme-toggle';
     const THEME_VT_ATTR = 'data-atelier-theme-vt';
     const THEME_WIPE_MS = 520;
-    const THEME_WIPE_EASING = 'linear';
-    const THEME_WIPE_OVERSCAN = 16;
+    const THEME_WIPE_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
     const THEME_HALO_MS = 500;
     const THEME_HALO_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
     const THEME_RAY_EASE_OUT = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
@@ -2787,7 +2786,6 @@ window.__ModuleLoader__.load({
   z-index: 2147483000;
 }
 html[${THEME_VT_ATTR}]::view-transition-group(root) {
-  animation-duration: 0ms;
   z-index: 1;
 }
 html[${THEME_VT_ATTR}]::view-transition-old(root),
@@ -2799,7 +2797,6 @@ html[${THEME_VT_ATTR}]::view-transition-old(root) {
   z-index: 1;
 }
 html[${THEME_VT_ATTR}]::view-transition-new(root) {
-  will-change: clip-path;
   z-index: 2;
 }
 html[${THEME_VT_ATTR}] .atelier-theme-toggle__glyph {
@@ -3038,15 +3035,14 @@ html[${THEME_VT_ATTR}]::view-transition-new(atelier-theme-halo) {
             return;
           }
 
-          const glyph = button === null ? null : button.querySelector('.atelier-theme-toggle__glyph');
-          const rect = glyph === null ? null : glyph.getBoundingClientRect();
+          const rect = button !== null ? button.getBoundingClientRect() : null;
           const hasBox = rect !== null && rect.width > 0 && rect.height > 0;
           const x = hasBox ? rect.left + rect.width / 2 : window.innerWidth / 2;
           const y = hasBox ? rect.top + rect.height / 2 : window.innerHeight / 2;
           const endRadius = Math.hypot(
             Math.max(x, window.innerWidth - x),
             Math.max(y, window.innerHeight - y)
-          ) + THEME_WIPE_OVERSCAN;
+          );
 
           if (typeof document.startViewTransition !== 'function') {
             theme.setTheme(nextId);
