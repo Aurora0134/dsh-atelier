@@ -3079,13 +3079,16 @@ html[${THEME_VT_ATTR}]::view-transition-new(atelier-theme-halo) {
           transition.ready.then(() => {
             if (token !== transitionToken || activeTransition !== transition) return;
             try {
+              // Chromium's animated px radius can stop short during compositing
+              // and jump at handoff. Use the equivalent % of the capture box's
+              // normalized diagonal to keep the same geometry and easing.
+              const image = getComputedStyle(document.documentElement, '::view-transition-new(root)');
+              const imageWidth = parseFloat(image.width) || width;
+              const imageHeight = parseFloat(image.height) || height;
+              const radiusPercent = 100 * endRadius * Math.SQRT2 / Math.hypot(imageWidth, imageHeight);
+              const circle = (radius) => 'circle(' + radius + '% at ' + x + 'px ' + y + 'px)';
               const wipe = document.documentElement.animate(
-                {
-                  clipPath: [
-                    'circle(0px at ' + x + 'px ' + y + 'px)',
-                    'circle(' + endRadius + 'px at ' + x + 'px ' + y + 'px)'
-                  ]
-                },
+                { clipPath: [circle(0), circle(radiusPercent)] },
                 {
                   duration: THEME_WIPE_MS,
                   easing: THEME_WIPE_EASING,
