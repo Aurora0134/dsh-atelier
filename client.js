@@ -3086,7 +3086,12 @@ html[${THEME_VT_ATTR}]::view-transition-new(atelier-theme-halo) {
               const imageWidth = parseFloat(image.width) || width;
               const imageHeight = parseFloat(image.height) || height;
               const radiusPercent = 100 * endRadius * Math.SQRT2 / Math.hypot(imageWidth, imageHeight);
-              const circle = (radius) => 'circle(' + radius + '% at ' + x + 'px ' + y + 'px)';
+              // Chromium rasterizes the View Transition clip origin in device
+              // pixels; percentage positions keep the icon-aligned CSS point
+              // relative to the captured image at every device scale.
+              const centerXPercent = 100 * x / imageWidth;
+              const centerYPercent = 100 * y / imageHeight;
+              const circle = (radius) => 'circle(' + radius + '% at ' + centerXPercent + '% ' + centerYPercent + '%)';
               const wipe = document.documentElement.animate(
                 { clipPath: [circle(0), circle(radiusPercent)] },
                 {
