@@ -1,6 +1,6 @@
 {
   "name": "@aurora0/dsh-atelier",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Interface craft for DSH: session motion, the aside session tab, the appearance switch and the brand splash in one bundle.",
   "license": "MIT",
