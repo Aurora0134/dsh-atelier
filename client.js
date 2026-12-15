@@ -2143,17 +2143,17 @@ window.__ModuleLoader__.load({
   min-height: 0;
 }
 [data-session-aside-dropzone] {
-  --aside-drop-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary));
+  --aside-guide-accent: var(--dsw-alias-state-business-primary);
   position: fixed;
-  z-index: 72;
+  z-index: 2147483000;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
-  border: 1.5px dashed var(--aside-drop-accent);
+  padding: 20px;
+  border: 1.5px dashed var(--aside-guide-accent);
   border-radius: 12px;
-  background: color-mix(in oklab, var(--aside-drop-accent) 12%, color-mix(in oklab, var(--dsw-alias-bg-base) 72%, transparent));
+  background: color-mix(in oklab, var(--aside-guide-accent) 12%, color-mix(in oklab, var(--dsw-alias-bg-base) 72%, transparent));
   pointer-events: auto;
   transition: background-color 120ms ease, border-color 120ms ease;
 }
@@ -2167,7 +2167,7 @@ window.__ModuleLoader__.load({
 [data-session-aside-dropzone][data-over] {
   border-style: solid;
   border-width: 2px;
-  background: color-mix(in oklab, var(--aside-drop-accent) 18%, color-mix(in oklab, var(--dsw-alias-bg-base) 76%, transparent));
+  background: color-mix(in oklab, var(--aside-guide-accent) 18%, color-mix(in oklab, var(--dsw-alias-bg-base) 76%, transparent));
 }
 [data-session-aside-dropzone][data-floating] {
   border: 0;
@@ -2178,10 +2178,10 @@ window.__ModuleLoader__.load({
   content: '';
   position: absolute;
   inset: 0;
-  border: 1.5px dashed var(--aside-drop-accent);
+  border: 1.5px dashed var(--aside-guide-accent);
   border-left-width: 0;
   border-radius: 0 12px 12px 0;
-  background: color-mix(in oklab, var(--aside-drop-accent) 12%, color-mix(in oklab, var(--dsw-alias-bg-base) 72%, transparent));
+  background: color-mix(in oklab, var(--aside-guide-accent) 12%, color-mix(in oklab, var(--dsw-alias-bg-base) 72%, transparent));
   -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.35) 12%, rgb(0 0 0 / 1) 38%);
   mask-image: linear-gradient(to right, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.35) 12%, rgb(0 0 0 / 1) 38%);
   pointer-events: none;
@@ -2191,7 +2191,7 @@ window.__ModuleLoader__.load({
   border-style: solid;
   border-width: 2px;
   border-left-width: 0;
-  background: color-mix(in oklab, var(--aside-drop-accent) 18%, color-mix(in oklab, var(--dsw-alias-bg-base) 76%, transparent));
+  background: color-mix(in oklab, var(--aside-guide-accent) 18%, color-mix(in oklab, var(--dsw-alias-bg-base) 76%, transparent));
 }
 [data-session-aside-dropcard] {
   position: relative;
@@ -2202,7 +2202,7 @@ window.__ModuleLoader__.load({
   gap: 6px;
   max-width: 100%;
   padding: 14px 18px;
-  border: 1px solid color-mix(in oklab, var(--aside-drop-accent) 32%, transparent);
+  border: 1px solid color-mix(in oklab, var(--aside-guide-accent) 32%, transparent);
   border-radius: 10px;
   background: var(--dsw-alias-bg-layer-1);
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
@@ -2213,11 +2213,11 @@ window.__ModuleLoader__.load({
   transition: border-color 120ms ease, color 120ms ease;
 }
 [data-session-aside-dropzone][data-over] [data-session-aside-dropcard] {
-  border-color: color-mix(in oklab, var(--aside-drop-accent) 60%, transparent);
+  border-color: color-mix(in oklab, var(--aside-guide-accent) 60%, transparent);
 }
 [data-session-aside-dropzone-glyph] {
   display: flex;
-  color: var(--aside-drop-accent);
+  color: var(--aside-guide-accent);
 }
 [data-session-aside-dropzone-label] {
   font-weight: 500;
@@ -2468,7 +2468,6 @@ window.__ModuleLoader__.load({
      * overlay has to preserve.
      */
     function dropTargets(doc, onScreen, column) {
-      const inset = Math.round(column?.getBoundingClientRect().right ?? 0);
       const panel = [...doc.querySelectorAll('[data-sidebar-right-panel]')]
         .find((element) => element.getAttribute('data-sidebar-right-session') === onScreen);
       if (panel?.hasAttribute('data-sidebar-right-open') === true) {
@@ -2488,12 +2487,12 @@ window.__ModuleLoader__.load({
           }));
         }
       }
-      // A collapsed panel keeps its resolved width; zero means it cannot fit beside the conversation.
+      // A hidden panel retains its last open width. The collapsed guide is the
+      // narrow opening at the window's right edge, as it was before the panel opened.
       const viewport = doc.documentElement.clientWidth;
-      const width = Math.round(panel?.getBoundingClientRect().width ?? 0);
-      const left = Math.max(inset, width > 0 ? viewport - width : inset);
+      const width = Math.min(340, viewport * 0.32);
       const top = Math.round(column?.getBoundingClientRect().top ?? 0);
-      return [{ left, top, width: Math.max(0, viewport - left), height: Math.max(0, doc.documentElement.clientHeight - top) }];
+      return [{ left: viewport - width, top, width, height: Math.max(0, doc.documentElement.clientHeight - top) }];
     }
 
     /**
