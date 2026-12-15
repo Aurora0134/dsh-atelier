@@ -2079,8 +2079,8 @@ window.__ModuleLoader__.load({
      * guide entry; the official builtin definition stays registered and resumes
      * when this bundle stops. Atelier's active body hosts its own embedded
      * conversation presentation through the shared Conversation factory, and
-     * shadows the official `subagent.session-drop` overlay. The official drop
-     * surface uses the public DropZone primitive underneath.
+     * shadows the official `subagent.session-drop` overlay with its own tinted
+     * landing surfaces and drop card, measured on the official pane rectangles.
      *
      * The old `sessionaside` address is read-only compatibility for tabs saved
      * by earlier Atelier releases. Nothing new is opened through it.
@@ -2142,8 +2142,90 @@ window.__ModuleLoader__.load({
   min-width: 0;
   min-height: 0;
 }
+[data-session-aside-dropzone] {
+  --aside-drop-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary));
+  position: fixed;
+  z-index: 72;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border: 1.5px dashed var(--aside-drop-accent);
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--aside-drop-accent) 12%, color-mix(in oklab, var(--dsw-alias-bg-base) 72%, transparent));
+  pointer-events: auto;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+[data-session-aside-dropzone][data-quiet]:not([data-over]) {
+  border-color: transparent;
+  background: transparent;
+}
+[data-session-aside-dropzone][data-quiet]:not([data-over]) [data-session-aside-dropcard] {
+  visibility: hidden;
+}
+[data-session-aside-dropzone][data-over] {
+  border-style: solid;
+  border-width: 2px;
+  background: color-mix(in oklab, var(--aside-drop-accent) 18%, color-mix(in oklab, var(--dsw-alias-bg-base) 76%, transparent));
+}
+[data-session-aside-dropzone][data-floating] {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+[data-session-aside-dropzone][data-floating]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1.5px dashed var(--aside-drop-accent);
+  border-left-width: 0;
+  border-radius: 0 12px 12px 0;
+  background: color-mix(in oklab, var(--aside-drop-accent) 12%, color-mix(in oklab, var(--dsw-alias-bg-base) 72%, transparent));
+  -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.35) 12%, rgb(0 0 0 / 1) 38%);
+  mask-image: linear-gradient(to right, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.35) 12%, rgb(0 0 0 / 1) 38%);
+  pointer-events: none;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+[data-session-aside-dropzone][data-floating][data-over]::before {
+  border-style: solid;
+  border-width: 2px;
+  border-left-width: 0;
+  background: color-mix(in oklab, var(--aside-drop-accent) 18%, color-mix(in oklab, var(--dsw-alias-bg-base) 76%, transparent));
+}
+[data-session-aside-dropcard] {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 14px 18px;
+  border: 1px solid color-mix(in oklab, var(--aside-drop-accent) 32%, transparent);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+[data-session-aside-dropzone][data-over] [data-session-aside-dropcard] {
+  border-color: color-mix(in oklab, var(--aside-drop-accent) 60%, transparent);
+}
 [data-session-aside-dropzone-glyph] {
   display: flex;
+  color: var(--aside-drop-accent);
+}
+[data-session-aside-dropzone-label] {
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-session-aside-dropzone],
+  [data-session-aside-dropcard],
+  [data-session-aside-dropzone][data-floating]::before { transition: none; }
 }
 `;
 
@@ -2463,26 +2545,45 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Atelier's replacement for the official Session drop target: one DropZone
-     * per landing rectangle, quiet while several are shown so the card names
-     * only the rectangle under the pointer.
+     * Atelier's own Session drop target: one tinted landing surface per
+     * rectangle. Several targets stay quiet until pointed at, so the solid
+     * card names only the pane a release will fill.
      */
     function SessionDropOverlay({ useSessionDrag, openAside, t, useDocumentPortal }) {
       const Portal = useDocumentPortal();
       const drag = useSessionDrag((value) => value);
       if (drag === undefined) return null;
-      const icon = h('span', {
-        'data-session-aside-dropzone-glyph': '',
-        dangerouslySetInnerHTML: { __html: DROP_GLYPH }
-      });
-      return h(Portal, null, drag.targets.map((target) => h(primitives.DropZone, {
+      const quiet = drag.targets.length > 1;
+      const accept = (event, pointed) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.dataTransfer != null) event.dataTransfer.dropEffect = 'move';
+        if (pointed) event.currentTarget.setAttribute('data-over', '');
+      };
+      const clear = (event) => { event.currentTarget.removeAttribute('data-over'); };
+      return h(Portal, null, drag.targets.map((target) => h('div', {
         key: `${drag.sessionId}:${target.paneId ?? ''}`,
-        rect: { left: target.left, top: target.top, width: target.width, height: target.height },
-        quiet: drag.targets.length > 1,
-        icon,
-        label: t('drop.label'),
-        onDrop: () => openAside(drag.sessionId, target.paneId)
-      })));
+        'data-session-aside-dropzone': '',
+        'data-quiet': quiet || undefined,
+        'data-floating': (target.paneId === undefined) || undefined,
+        style: { left: target.left, top: target.top, width: target.width, height: target.height },
+        onDragEnter: (event) => accept(event, true),
+        onDragOver: (event) => accept(event, true),
+        onDragLeave: (event) => {
+          const next = event.relatedTarget;
+          if (!(next instanceof Node) || !event.currentTarget.contains(next)) clear(event);
+        },
+        onDrop: (event) => {
+          accept(event, false);
+          clear(event);
+          openAside(drag.sessionId, target.paneId);
+        }
+      }, h('div', { 'data-session-aside-dropcard': '' },
+        h('span', {
+          'data-session-aside-dropzone-glyph': '',
+          dangerouslySetInnerHTML: { __html: DROP_GLYPH }
+        }),
+        h('span', { 'data-session-aside-dropzone-label': '' }, t('drop.label'))))));
     }
 
     /**
