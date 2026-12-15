@@ -19,7 +19,7 @@ Interface craft for DeepSeek Harness (DSH): session motion, an aside session tab
 
 ### 2. 右侧栏并排会话（`aside`）
 
-官方 DSH 已内置右侧栏聊天：它提供会话资源、会话保留、标签布局，以及根会话和子智能体对话的承载。界面工艺以扩展类型接管官方 `subagentchat` 种类，替换当前生效的标签定义、实时标题、嵌入对话呈现和拖拽放置层；新会话继续使用官方资源地址，停用插件后官方实现自动恢复。会话菜单和右侧栏引导页的新建入口是界面工艺在这套官方能力上增加的入口。
+官方 DSH 已内置右侧栏聊天：它提供会话资源、会话保留、标签布局，以及根会话和子智能体对话的承载。界面工艺以扩展类型接管官方 `subagentchat` 种类，并在官方正文、实时标题、嵌入对话和拖拽放置的原席位上以更低优先级直接替换：Atelier 生效期间官方组件失活，停用插件后官方实现自动恢复。新会话继续使用官方资源地址。会话菜单和右侧栏引导页的新建入口是界面工艺在这套官方能力上增加的入口。
 
 - **两种打开入口**：
   - 将左侧栏中的非当前会话行直接拖拽到窗口右侧的放置区；
@@ -93,7 +93,7 @@ Interface craft for DeepSeek Harness (DSH): session motion, an aside session tab
 ### 分段隔离与依赖边界
 
 - **分段自门控**：`client.js` 顶层 `inject` 为空，`motion`（依赖 `slots`）、`aside`（依赖 `sessions`、`slots`、`locale`、`sidebarRight` 等）与 `theme`（依赖 `theme`、`locale`）各自独立 `ctx.inject` 并包裹在独立的 `try/catch` 中。任一服务缺失或单段异常不会影响其余功能，也不会导致界面白屏。
-- **官方承载**：右侧栏会话以官方内置侧栏聊天为基础，依赖官方 `subagentchat` 资源与类型。界面工艺通过 `ctx.sidebarRightTabs.register` 的扩展类型接管该种类的标签定义，注册 `sidebar.right.pane.tab`、自己的嵌入对话呈现、`shell.overlay` 和 `sidebar.workspaces.session.menu.item`，继续调用官方共享对话内容与放置组件。官方的标签定义、正文和共享对话回退均保留，停用插件后恢复生效。官方能力缺席时 aside 不启用；其余两项能力不受影响。
+- **官方承载与同席替换**：右侧栏会话依赖官方 `subagentchat` 资源与类型。界面工艺通过 `ctx.sidebarRightTabs.register` 的扩展类型接管该种类并提供新建引导，同时在 `sidebar.right.pane.tab` 和 `sidebar.right.pane.tab.title` 的官方类型 id 上、`sidebar.chat.conversation` 单席及 `shell.overlay` 的 `subagent.session-drop` 上注册优先级为 `-10` 的 Atelier 组件，遮蔽原 occupant；停用后这些注册全部撤销，官方组件恢复。Atelier 的对话宿主仍调用官方共享 `conversation.content` factory，放置层仍使用官方 `primitives.DropZone`。官方能力缺席时 aside 不启用；其余两项能力不受影响。
 - **旧标签边界**：只有升级前保存的旧侧栏会话会使用界面工艺自己的 `sessionaside` 资源和兼容标签；该入口不提供新建引导，也不会产生新标签。
 - **非公开模块与 DOM 契约（上游变化时静默退回原生）**：
   - 助手正文的批次显现通过包装共享的 `MarkdownText`（`@deepseek-ai/dsh-client-ui-primitives`）实现，按 `textInteractionSource` 与非 `compact` 形态限定仅作用于助手正文。

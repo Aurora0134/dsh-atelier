@@ -2092,9 +2092,11 @@ window.__ModuleLoader__.load({
     const OFFICIAL_CHAT_ADDRESS_PREFIX = 'dsh-resource://subagentchat/session/';
     /** Atelier's own child seat inside the active body; it uses the shared Conversation factory. */
     const REPLACEMENT_CONVERSATION_SLOT = 'atelier.sidebarChat.conversation';
+    /** Separate Conversation seat for the body shadowing the official type id. */
+    const OFFICIAL_BODY_CONVERSATION_SLOT = 'atelier.sidebarChat.officialBody.conversation';
     const OFFICIAL_SESSION_DRAG_TYPE = 'application/x-dsh-session';
     const OFFICIAL_DROP_ZONE_ID = 'subagent.session-drop';
-    /** Atelier's drop target occupies the official cell at a stronger shadow priority. */
+    /** Atelier's replacements occupy official cells at a stronger shadow priority (lowest renders). */
     const OFFICIAL_REPLACEMENT_PRIORITY = -10;
 
     /** Atelier's active implementation identity for the official kind. */
@@ -2291,7 +2293,7 @@ window.__ModuleLoader__.load({
     }
 
     /** Atelier's active official-kind body; the official resource payload supplies the retained reference. */
-    function SidebarChatTab({ useResource, useTabInfo, SessionProvider, renderSlot, seedAside }) {
+    function SidebarChatTab({ useResource, useTabInfo, SessionProvider, renderSlot, seedAside, conversationSlot }) {
       const { tab } = useTabInfo();
       const target = parseOfficialSidebarChatAddress(tab.contentId);
       const resource = useResource(tab.contentId);
@@ -2303,7 +2305,7 @@ window.__ModuleLoader__.load({
       return h('div', { 'data-session-aside-tab': '', 'data-session-aside-official': '' },
         resource.value === undefined
           ? null
-          : h(SessionProvider, { session: resource.value.reference }, renderSlot(REPLACEMENT_CONVERSATION_SLOT, {})));
+          : h(SessionProvider, { session: resource.value.reference }, renderSlot(conversationSlot, {})));
     }
 
     /** Live chip text for both a root Session and a subagent, following the official title precedence. */
@@ -2532,9 +2534,11 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Register Atelier's active implementation for the official Sidebar chat:
-     * the extension tab type and its guide, live title, tab body, its own
-     * embedded conversation presentation, drop target, and session-menu entry.
+     * Register Atelier's implementation for the official Sidebar chat. The
+     * extension type wins the kind and contributes the guide; its body and
+     * title use Atelier's ids. Atelier also shadows the official type id's
+     * body/title cells and the official Conversation and drop cells at a lower
+     * slot priority, so the shipped occupants themselves are inactive.
      */
     function registerOfficialSidebarChat(ctx, t) {
       ctx.effect(() => ctx.sidebarRightTabs.register({
@@ -2568,21 +2572,54 @@ window.__ModuleLoader__.load({
         name: 'sidebar.right.pane.tab',
         key: TAB_TYPE_ID,
         inject: () => ({
-          seedAside: (actions) => { seedAsideSession(ctx, actions); }
+          seedAside: (actions) => { seedAsideSession(ctx, actions); },
+          conversationSlot: REPLACEMENT_CONVERSATION_SLOT
         }),
         children: {
           [REPLACEMENT_CONVERSATION_SLOT]: { kind: 'single', scope: 'session', inject: chatInjected }
         }
       }, SidebarChatTab)), 'atelier aside: official tab body');
 
+      // The registry's extension type wins the kind, but the official type's
+      // own body key remains occupied until Atelier shadows that same cell.
+      ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+        name: 'sidebar.right.pane.tab',
+        key: OFFICIAL_CHAT_TYPE_ID,
+        priority: OFFICIAL_REPLACEMENT_PRIORITY,
+        inject: () => ({
+          seedAside: (actions) => { seedAsideSession(ctx, actions); },
+          conversationSlot: OFFICIAL_BODY_CONVERSATION_SLOT
+        }),
+        children: {
+          [OFFICIAL_BODY_CONVERSATION_SLOT]: { kind: 'single', scope: 'session', inject: chatInjected }
+        }
+      }, SidebarChatTab)), 'atelier aside: shipped tab body takeover');
+
       ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
         name: 'sidebar.right.pane.tab.title',
         key: TAB_TYPE_ID
       }, SidebarChatTitle)), 'atelier aside: official tab title');
 
+      ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+        name: 'sidebar.right.pane.tab.title',
+        key: OFFICIAL_CHAT_TYPE_ID,
+        priority: OFFICIAL_REPLACEMENT_PRIORITY
+      }, SidebarChatTitle)), 'atelier aside: shipped tab title takeover');
+
       ctx.effect(() => ctx.slots.inject(REPLACEMENT_CONVERSATION_SLOT, () => ctx.slots.register({
         name: REPLACEMENT_CONVERSATION_SLOT
       }, SidebarChatConversation)), 'atelier aside: official conversation');
+
+      ctx.effect(() => ctx.slots.inject(OFFICIAL_BODY_CONVERSATION_SLOT, () => ctx.slots.register({
+        name: OFFICIAL_BODY_CONVERSATION_SLOT
+      }, SidebarChatConversation)), 'atelier aside: shipped tab body conversation');
+
+      // Take over the official body's single Conversation cell as well, so a
+      // dormant official body can never bring its shipped presentation back.
+      ctx.effect(() => ctx.slots.inject('sidebar.chat.conversation', () => ctx.slots.register({
+        name: 'sidebar.chat.conversation',
+        priority: OFFICIAL_REPLACEMENT_PRIORITY
+      }, SidebarChatConversation)), 'atelier aside: shipped conversation takeover');
 
       ctx.effect(() => {
         const drags = trackSessionDrags(document, () => ctx.sidebarRight.mounted.getSnapshot());
