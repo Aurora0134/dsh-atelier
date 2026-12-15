@@ -2480,10 +2480,15 @@ window.__ModuleLoader__.load({
       const panel = visible.find(({ panel }) => panel.getAttribute('data-sidebar-right-session') === onScreen
         && panel.hasAttribute('data-sidebar-right-open'))?.panel;
       if (panel !== undefined) {
-        const panes = [...panel.querySelectorAll('[data-dockkit-pane]')].flatMap((pane) => {
-          const rect = pane.getBoundingClientRect();
-          return rect.width >= MEASURABLE_DOCK_MIN_WIDTH && rect.height >= MEASURABLE_DOCK_MIN_HEIGHT
-            ? [{
+        const dock = panel.querySelector('[data-dockkit-host="dock"]') ?? panel;
+        const dockRect = dock.getBoundingClientRect();
+        if (dockRect.width >= MEASURABLE_DOCK_MIN_WIDTH && dockRect.height >= MEASURABLE_DOCK_MIN_HEIGHT) {
+          // The baseline gate applies to the whole dock. A real split partitions
+          // that covered rectangle, including panes narrower than the gate.
+          const panes = [...panel.querySelectorAll('[data-dockkit-pane]')]
+            .map((pane) => ({ pane, rect: pane.getBoundingClientRect() }));
+          if (panes.length > 1 && panes.every(({ rect }) => rect.width > 0 && rect.height > 0)) {
+            return panes.map(({ pane, rect }) => ({
               paneId: pane.getAttribute('data-dockkit-pane'),
               style: {
                 left: Math.round(rect.left),
@@ -2491,14 +2496,14 @@ window.__ModuleLoader__.load({
                 width: Math.round(rect.width),
                 height: Math.round(rect.height)
               }
-            }]
-            : [];
-        });
-        if (panes.length > 0) return panes;
-        const dock = panel.querySelector('[data-dockkit-host="dock"]') ?? panel;
-        const rect = dock.getBoundingClientRect();
-        if (rect.width >= MEASURABLE_DOCK_MIN_WIDTH && rect.height >= MEASURABLE_DOCK_MIN_HEIGHT) {
-          return [{ floating: false, style: { left: Math.round(rect.left), top, width: Math.round(rect.width), bottom } }];
+            }));
+          }
+          // One pane, or a split with an unmeasurable member: keep the whole
+          // measured dock as one target so no part of it is left uncovered.
+          return [{
+            floating: false,
+            style: { left: Math.round(dockRect.left), top, width: Math.round(dockRect.width), bottom }
+          }];
         }
       }
       return [{ floating: true, style: { top, right: 0, bottom, width: COLLAPSED_DROP_WIDTH } }];
