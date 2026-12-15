@@ -19,11 +19,14 @@ Interface craft for DeepSeek Harness (DSH): session motion, an aside session tab
 
 ### 2. 右侧栏并排会话（`aside`）
 
+官方 DSH 已内置右侧栏聊天：它提供会话资源、会话保留、标签布局，以及根会话和子智能体对话的承载。界面工艺以扩展类型接管官方 `subagentchat` 种类，替换当前生效的标签定义、实时标题、嵌入对话呈现和拖拽放置层；新会话继续使用官方资源地址，停用插件后官方实现自动恢复。会话菜单和右侧栏引导页的新建入口是界面工艺在这套官方能力上增加的入口。
+
 - **两种打开入口**：
   - 将左侧栏中的非当前会话行直接拖拽到窗口右侧的放置区；
   - 在会话行「…」菜单中选择「在侧边栏打开」（仅对非当前主屏会话显示）。
 - **右侧栏新建会话**：在右侧栏引导页（空面板时显示的入口页）中新增「新建会话」入口胶囊，排在内置入口之后。点击后会基于当前工作区复用或创建一个空白会话，并原位替换为该会话的右侧栏标签页，不改变主屏当前选中的会话。
 - **独立交互与布局保存**：右侧栏会话标签占满单栏宽度，标题随会话实时更新，重复打开已存在的会话会直接聚焦对应标签；嵌入视图中的输入框可直接使用，且右侧栏布局由 DSH 按会话独立保存。
+- **旧标签兼容**：升级前已打开的界面工艺侧栏会话仍可显示，旧地址只读且不再用于新建；新打开的标签全部使用官方地址。
 
 > 提示：右侧栏引导页在当前版本仅当入口数量不超过 4 个时显示描述副标题。若你的 profile 同时启用了其他也会向引导页注册入口的插件导致总数超过 4 个，引导页会自动以无描述的紧凑胶囊形态展示，功能不受影响。
 
@@ -90,10 +93,11 @@ Interface craft for DeepSeek Harness (DSH): session motion, an aside session tab
 ### 分段隔离与依赖边界
 
 - **分段自门控**：`client.js` 顶层 `inject` 为空，`motion`（依赖 `slots`）、`aside`（依赖 `sessions`、`slots`、`locale`、`sidebarRight` 等）与 `theme`（依赖 `theme`、`locale`）各自独立 `ctx.inject` 并包裹在独立的 `try/catch` 中。任一服务缺失或单段异常不会影响其余功能，也不会导致界面白屏。
-- **公开契约依赖**：`ctx.resources.register`、`ctx.sidebarRightTabs.register`、`ctx.sidebarRight.openResource`、`sidebar.workspaces.session.menu.item`、`sidebar.right.pane.tab`、`conversation.chat.reasoning.body`、`theme` 与 `locale` 服务。
+- **官方承载**：右侧栏会话以官方内置侧栏聊天为基础，依赖官方 `subagentchat` 资源与类型。界面工艺通过 `ctx.sidebarRightTabs.register` 的扩展类型接管该种类的标签定义，注册 `sidebar.right.pane.tab`、自己的嵌入对话呈现、`shell.overlay` 和 `sidebar.workspaces.session.menu.item`，继续调用官方共享对话内容与放置组件。官方的标签定义、正文和共享对话回退均保留，停用插件后恢复生效。官方能力缺席时 aside 不启用；其余两项能力不受影响。
+- **旧标签边界**：只有升级前保存的旧侧栏会话会使用界面工艺自己的 `sessionaside` 资源和兼容标签；该入口不提供新建引导，也不会产生新标签。
 - **非公开模块与 DOM 契约（上游变化时静默退回原生）**：
   - 助手正文的批次显现通过包装共享的 `MarkdownText`（`@deepseek-ai/dsh-client-ui-primitives`）实现，按 `textInteractionSource` 与非 `compact` 形态限定仅作用于助手正文。
-  - 动效、侧栏拖拽落点与明暗按钮挂载依赖宿主 DOM 标记（如 `data-chat-flow`、`data-variant="think"`、`data-row-key="session:<id>"`、`[data-slot="sidebar.settings"]`、`[data-dsh-boot]` 等）。若未来 DSH 上游重构这些内部标记或组件结构，对应增强会静默退回原生行为，不抛阻断错误。
+  - 动效与明暗按钮挂载依赖宿主 DOM 标记（如 `data-chat-flow`、`data-variant="think"`、`data-row-key="session:<id>"`、`[data-slot="sidebar.settings"]`、`[data-dsh-boot]` 等）。侧栏拖拽放置按官方会话拖拽数据类型与右侧栏分栏标记计算落点，替换官方放置层时保留多分栏、收起区域和窄窗口抽屉的行为。若未来 DSH 上游重构这些标记或组件结构，对应增强会静默退回原生行为，不抛阻断错误。
 - **特性开关限制**：`client.js` 内置 `readFeatureSwitches` 预留了对客户端配置对象中 `features.{motion, aside, theme}` 的读取；当前 DSH 浏览器侧上下文默认不向客户端暴露插件行配置，因此在浏览器端缺失配置时统一回落为全部开启。
 
 ---

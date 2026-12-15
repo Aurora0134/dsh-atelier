@@ -9,10 +9,11 @@
  *   - motion — the session screen: streamed prose and reasoning appear in
  *     paced batches, the growing transcript slides instead of jumping, and
  *     reasoning renders in a bounded, scrollable viewport.
- *   - aside  — a second session in the right sidebar: a tab type, a session-menu
- *     entry, a row-drag drop surface, and a New-session capsule on the right
- *     Sidebar's guide page that starts a new session beside the one on
- *     screen.
+ *   - aside  — Atelier's replacement presentation for the official right-Sidebar
+ *     chat: an extension type over the shipped `subagentchat` kind, its body,
+ *     live title, embedded conversation and drop target, plus a session-menu
+ *     entry and New-session capsule. Earlier Atelier sidebar addresses remain
+ *     readable as legacy tabs.
  *   - theme  — the light/dark appearance switch on the sidebar account row.
  *
  * The bundle's fourth feature, the brand splash, is not in this file: it is
@@ -2069,21 +2070,42 @@ window.__ModuleLoader__.load({
     }
 
     /* ---------------------------------------------------------------------- *
-     * Section 2: aside — a second session in the right sidebar.
+     * Section 2: aside — Atelier's presentation over the shipped sidebar chat.
+     *
+     * The official subagent package owns the durable `subagentchat` resource
+     * and retains its Session reference, for both root Sessions dragged into
+     * the right Sidebar and subagent conversations. Atelier registers an
+     * extension tab type for that kind, so it draws the active body, title and
+     * guide entry; the official builtin definition stays registered and resumes
+     * when this bundle stops. Atelier's active body hosts its own embedded
+     * conversation presentation through the shared Conversation factory, and
+     * shadows the official `subagent.session-drop` overlay. The official drop
+     * surface uses the public DropZone primitive underneath.
+     *
+     * The old `sessionaside` address is read-only compatibility for tabs saved
+     * by earlier Atelier releases. Nothing new is opened through it.
      * ---------------------------------------------------------------------- */
 
-    /** Tab-type identity: unique across every registration, not just per kind. */
+    /** Official Sidebar chat implementation and resource identity. */
+    const OFFICIAL_CHAT_TYPE_ID = '@deepseek-ai/dsh-client-ui-subagent';
+    const OFFICIAL_CHAT_KIND = 'subagentchat';
+    const OFFICIAL_CHAT_ADDRESS_PREFIX = 'dsh-resource://subagentchat/session/';
+    /** Atelier's own child seat inside the active body; it uses the shared Conversation factory. */
+    const REPLACEMENT_CONVERSATION_SLOT = 'atelier.sidebarChat.conversation';
+    const OFFICIAL_SESSION_DRAG_TYPE = 'application/x-dsh-session';
+    const OFFICIAL_DROP_ZONE_ID = 'subagent.session-drop';
+    /** Atelier's drop target occupies the official cell at a stronger shadow priority. */
+    const OFFICIAL_REPLACEMENT_PRIORITY = -10;
+
+    /** Atelier's active implementation identity for the official kind. */
     const TAB_TYPE_ID = 'dsh-atelier/session';
-    /** Tab kind this bundle owns; nothing else registers it. */
-    const TAB_KIND = 'sessionaside';
-    /** Resource protocol; also the address host, so `dsh-resource://sessionaside/...`. */
-    const RESOURCE_PROTOCOL = 'sessionaside';
-    const RESOURCE_PATH = 'session';
-    const ADDRESS_PREFIX = `dsh-resource://${RESOURCE_PROTOCOL}/${RESOURCE_PATH}/`;
-    /** Conversation seat this bundle declares inside its own tab body. */
-    const CONVERSATION_SLOT = 'sessionaside.conversation';
+    /** Legacy Atelier kind and address, retained for layouts saved before this replacement. */
+    const LEGACY_TAB_TYPE_ID = 'dsh-atelier/session-legacy';
+    const LEGACY_TAB_KIND = 'sessionaside';
+    const LEGACY_RESOURCE_PROTOCOL = 'sessionaside';
+    const LEGACY_ADDRESS_PREFIX = `dsh-resource://${LEGACY_RESOURCE_PROTOCOL}/session/`;
+    const LEGACY_CONVERSATION_SLOT = 'sessionaside.conversation';
     const ASIDE_LOCALE_NS = 'sessionAside';
-    /** Retention source recorded on the Session reference the tab holds. */
     const RETAIN_SOURCE = 'sessionAside';
 
     /** A session catalog row carries its identity in `data-row-key`. */
@@ -2118,95 +2140,12 @@ window.__ModuleLoader__.load({
   min-width: 0;
   min-height: 0;
 }
-[data-session-aside-dropzone] {
-  --aside-guide-accent: var(--dsw-alias-state-business-primary);
-  position: fixed;
-  z-index: 2147483000;
-  display: none;
-  box-sizing: border-box;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  border: 1.5px dashed var(--aside-guide-accent);
-  border-radius: 12px;
-  background: color-mix(in oklab, var(--aside-guide-accent) 12%, color-mix(in oklab, var(--dsw-alias-bg-base) 72%, transparent));
-  pointer-events: none;
-  transition: background-color 120ms ease, border-color 120ms ease;
-}
-[data-session-aside-dropzone][data-armed] {
-  display: flex;
-  pointer-events: auto;
-}
-[data-session-aside-dropzone][data-over] {
-  border-style: solid;
-  border-width: 2px;
-  background: color-mix(in oklab, var(--aside-guide-accent) 18%, color-mix(in oklab, var(--dsw-alias-bg-base) 76%, transparent));
-}
-/* Collapsed column: the surface reads as the panel it will become — open on
-   the left, its fill and frame dissolving as they reach into the window. The
-   accent keeps the surface a different colour from the page it floats over,
-   which is what makes a half-transparent wash read as a destination at all. */
-[data-session-aside-dropzone][data-floating] {
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-[data-session-aside-dropzone][data-floating]::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 1.5px dashed var(--aside-guide-accent);
-  border-left-width: 0;
-  border-radius: 0 12px 12px 0;
-  background: color-mix(in oklab, var(--aside-guide-accent) 12%, color-mix(in oklab, var(--dsw-alias-bg-base) 72%, transparent));
-  -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.35) 12%, rgb(0 0 0 / 1) 38%);
-  mask-image: linear-gradient(to right, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.35) 12%, rgb(0 0 0 / 1) 38%);
-  pointer-events: none;
-  transition: background-color 120ms ease, border-color 120ms ease;
-}
-[data-session-aside-dropzone][data-floating][data-over]::before {
-  border-style: solid;
-  border-width: 2px;
-  border-left-width: 0;
-  background: color-mix(in oklab, var(--aside-guide-accent) 18%, color-mix(in oklab, var(--dsw-alias-bg-base) 76%, transparent));
-}
-[data-session-aside-dropcard] {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 14px 18px;
-  border: 1px solid color-mix(in oklab, var(--aside-guide-accent) 32%, transparent);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-layer-1);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  line-height: 20px;
-  text-align: center;
-  transition: border-color 120ms ease, color 120ms ease;
-}
-[data-session-aside-dropzone][data-over] [data-session-aside-dropcard] {
-  border-color: color-mix(in oklab, var(--aside-guide-accent) 60%, transparent);
-}
 [data-session-aside-dropzone-glyph] {
   display: flex;
-  color: var(--aside-guide-accent);
-}
-[data-session-aside-dropzone-label] {
-  font-weight: 500;
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-session-aside-dropzone],
-  [data-session-aside-dropcard],
-  [data-session-aside-dropzone][data-floating]::before { transition: none; }
 }
 `;
 
-    /** Static artwork for the drop surface: one panel docking beside another. */
+    /** Static artwork for the replacement drop surface: one panel docking beside another. */
     const DROP_GLYPH =
       '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
       '<rect x="2.75" y="5.5" width="18.5" height="13" rx="3" stroke="currentColor" stroke-width="1.5"/>' +
@@ -2217,30 +2156,51 @@ window.__ModuleLoader__.load({
     /** Guide capsule order: after the shipped files (10), terminal (20) and browser (30) entries. */
     const GUIDE_ENTRY_ORDER = 40;
 
-    /**
-     * Canonical resource address for one session's embedded Conversation.
-     * @param sessionId - session to address.
-     * @returns the Sidebar resource address.
-     */
-    function sessionAsideAddress(sessionId) {
-      return `${ADDRESS_PREFIX}${encodeURIComponent(sessionId)}`;
+    /** Canonical official address for one root Session opened in the right Sidebar. */
+    function sidebarChatAddress(sessionId) {
+      return `${OFFICIAL_CHAT_ADDRESS_PREFIX}${encodeURIComponent(sessionId)}`;
     }
 
     /**
-     * Read one session id out of a Sidebar resource address.
-     * @param value - a possible address.
-     * @returns the session id, or undefined for another or malformed resource.
+     * Parse one official Sidebar chat address. The query-bearing form is a
+     * durable subagent address, owned and resolved by the official resource
+     * provider; Atelier only needs its identity for title and routing checks.
      */
-    function parseSessionAsideAddress(value) {
+    function parseOfficialSidebarChatAddress(value) {
       let url;
       try {
         url = new URL(value);
       } catch (_invalidUrl) {
         return undefined;
       }
-      if (url.protocol !== 'dsh-resource:' || url.hostname.toLowerCase() !== RESOURCE_PROTOCOL) return undefined;
+      if (url.protocol !== 'dsh-resource:' || url.hostname.toLowerCase() !== 'subagentchat') return undefined;
       const parts = url.pathname.split('/').filter(Boolean);
-      if (parts.length !== 2 || parts[0] !== RESOURCE_PATH) return undefined;
+      if (parts.length !== 2 || parts[0] !== 'session') return undefined;
+      let sessionId;
+      try {
+        sessionId = decodeURIComponent(parts[1]);
+      } catch (_invalidEncoding) {
+        return undefined;
+      }
+      if (url.search === '') return { sessionId };
+      const parentSessionId = url.searchParams.get('parent');
+      const mode = url.searchParams.get('mode');
+      if (parentSessionId === null || parentSessionId === ''
+        || (mode !== 'one-shot' && mode !== 'continuable' && mode !== 'unknown')) return undefined;
+      return { sessionId, parentSessionId, mode };
+    }
+
+    /** Legacy Atelier resource address parser, used only to revive old saved tabs. */
+    function parseLegacySidebarChatAddress(value) {
+      let url;
+      try {
+        url = new URL(value);
+      } catch (_invalidUrl) {
+        return undefined;
+      }
+      if (url.protocol !== 'dsh-resource:' || url.hostname.toLowerCase() !== LEGACY_RESOURCE_PROTOCOL) return undefined;
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (parts.length !== 2 || parts[0] !== 'session') return undefined;
       try {
         return decodeURIComponent(parts[1]);
       } catch (_invalidEncoding) {
@@ -2266,17 +2226,12 @@ window.__ModuleLoader__.load({
       });
     }
 
-    /**
-     * Resource owner for an embedded conversation: retains exactly one session
-     * reference for as long as the tab record lives.
-     * @param sessions - the Client sessions service.
-     * @returns the resource provider.
-     */
-    function sessionAsideResourceProvider(sessions) {
+    /** Legacy resource owner, retained so tabs saved by earlier releases keep their Session reference. */
+    function legacySidebarChatResourceProvider(sessions) {
       return {
-        protocol: RESOURCE_PROTOCOL,
+        protocol: LEGACY_RESOURCE_PROTOCOL,
         async *open(resourceAddress, { signal }) {
-          const sessionId = parseSessionAsideAddress(resourceAddress);
+          const sessionId = parseLegacySidebarChatAddress(resourceAddress);
           if (sessionId === undefined) {
             throw new Error(`${PLUGIN_ID}: invalid resource address "${resourceAddress}"`);
           }
@@ -2293,15 +2248,12 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Open one session beside the session on screen, in the pane the column
-     * already shows: the tab takes that pane's full width instead of splitting
-     * the column in two. Duplicate opens focus the existing tab.
-     * @param ctx - Client root carrying the Sidebar controller.
-     * @param sessionId - session to show aside.
+     * Open one Session using the official resource owner and tab kind. A root
+     * Session carries no query; subagent addresses are opened by the official UI.
      */
     function openSessionAside(ctx, sessionId) {
       try {
-        ctx.sidebarRight.openResource(sessionAsideAddress(sessionId), { kind: TAB_KIND });
+        ctx.sidebarRight.openResource(sidebarChatAddress(sessionId), { kind: OFFICIAL_CHAT_KIND });
       } catch (error) {
         console.warn(`${PLUGIN_ID}: cannot open a session in the sidebar`, error);
       }
@@ -2312,47 +2264,92 @@ window.__ModuleLoader__.load({
       return h(React.Fragment, null, props.renderSlot('conversation.session', { view: 'chat' }));
     }
 
-    /** Render the shared Conversation content for one explicitly provided session. */
-    function SessionAsideConversation({ sessionId, useSession, useConversation, useSessions, renderFactorySlot }) {
+    /**
+     * Render the shared Conversation content for one explicitly provided
+     * Session in Atelier's own body. It keeps the official contract, including
+     * promoting a blank Workspace to the main Session for subagent tabs.
+     */
+    function SidebarChatConversation({
+      sessionId, useSession, useConversation, useSessions, renderFactorySlot, openWorkspace
+    }) {
       const session = useSession((value) => value);
-      const shellPhase = useConversation((value) => value).activeTargets.size > 0 || (!session.blank && !session.awaitingFirstTurn) || session.running
-        ? 'active'
-        : session.promptAttempted
-          ? 'engaging'
-          : 'blank';
+      const conversation = useConversation((value) => value);
+      const active = conversation.activeTargets.size > 0
+        || (!session.blank && !session.awaitingFirstTurn)
+        || session.running;
+      const shellPhase = active ? 'active' : session.promptAttempted ? 'engaging' : 'blank';
       const summaryBlank = useSessions((state) => state.byId[sessionId]?.blank);
-      const parentAvailabilityPending = session.subagent?.address.mode === 'continuable' && session.subagent.parentAvailable === undefined;
-      const settling = (shellPhase === 'blank' && session.openState === 'loading' && summaryBlank !== true) || parentAvailabilityPending;
+      const settling = shellPhase === 'blank' && session.openState === 'loading' && summaryBlank !== true;
       const hero = shellPhase === 'blank' && (session.openState === 'open' || summaryBlank === true);
+      const phase = settling ? 'settling' : hero ? 'hero' : 'active';
       return renderFactorySlot('conversation.content', {
         variant: 'embedded',
-        phase: settling ? 'settling' : hero ? 'hero' : 'active',
-        hero
+        phase,
+        hero,
+        onWorkspaceSelected: openWorkspace
       }, { slots: { views: FixedChatConversationView } });
     }
 
-    /**
-     * Bind the retained session around the Conversation slot the tab declares.
-     * The guide's capsule opens this type as a page with no session yet; the
-     * body seeds one on its first layout pass, so the placeholder page is
-     * replaced before it is painted.
-     */
-    function SessionAsideTab({ useResource, useTabInfo, SessionProvider, renderSlot, seedAside }) {
+    /** Atelier's active official-kind body; the official resource payload supplies the retained reference. */
+    function SidebarChatTab({ useResource, useTabInfo, SessionProvider, renderSlot, seedAside }) {
       const { tab } = useTabInfo();
-      const sessionId = parseSessionAsideAddress(tab.contentId);
+      const target = parseOfficialSidebarChatAddress(tab.contentId);
+      const resource = useResource(tab.contentId);
+      React.useLayoutEffect(() => {
+        if (target !== undefined) return;
+        seedAside(tab.actions);
+      }, []);
+      if (target === undefined) return null;
+      return h('div', { 'data-session-aside-tab': '', 'data-session-aside-official': '' },
+        resource.value === undefined
+          ? null
+          : h(SessionProvider, { session: resource.value.reference }, renderSlot(REPLACEMENT_CONVERSATION_SLOT, {})));
+    }
+
+    /** Live chip text for both a root Session and a subagent, following the official title precedence. */
+    function SidebarChatTitle({ useTabInfo, useSessions, t }) {
+      const { tab } = useTabInfo();
+      const target = parseOfficialSidebarChatAddress(tab.contentId);
+      const summary = useSessions((state) => (target === undefined ? undefined : state.byId[target.sessionId]));
+      if (target !== undefined) {
+        if (summary !== undefined) {
+          const label = summary.projectionValues?.subagent?.label;
+          if (typeof label === 'string' && label !== '') return label;
+          if (typeof summary.displayTitle === 'string' && summary.displayTitle !== '') return summary.displayTitle;
+          return t('newSession.label');
+        }
+        return target.sessionId;
+      }
+      return t('tab.titleFallback');
+    }
+
+    /** Legacy body: only an old saved address or seeding placeholder reaches it. */
+    function LegacySidebarChatTab({ useResource, useTabInfo, SessionProvider, renderSlot, seedAside }) {
+      const { tab } = useTabInfo();
+      const sessionId = parseLegacySidebarChatAddress(tab.contentId);
       const resource = useResource(tab.contentId);
       React.useLayoutEffect(() => {
         if (sessionId !== undefined) return;
         seedAside(tab.actions);
       }, []);
       if (sessionId === undefined) return null;
-      return h('div', { 'data-session-aside-tab': '' },
+      return h('div', { 'data-session-aside-tab': '', 'data-session-aside-legacy': '' },
         resource.value === undefined
           ? null
-          : h(SessionProvider, { session: resource.value.reference }, renderSlot(CONVERSATION_SLOT, {})));
+          : h(SessionProvider, { session: resource.value.reference }, renderSlot(LEGACY_CONVERSATION_SLOT, {})));
     }
 
-    /** One row in a session's "..." menu; absent for the session already on screen. */
+    /** Legacy live chip text for an Atelier address saved by an earlier release. */
+    function LegacySidebarChatTitle({ useTabInfo, useSessions, t }) {
+      const { tab } = useTabInfo();
+      const sessionId = parseLegacySidebarChatAddress(tab.contentId);
+      const displayTitle = useSessions((state) => (sessionId === undefined ? undefined : state.byId[sessionId]?.displayTitle));
+      if (typeof displayTitle === 'string' && displayTitle !== '') return displayTitle;
+      if (sessionId !== undefined) return sessionId;
+      return t('tab.titleFallback');
+    }
+
+    /** One row in a Session's "..." menu; absent for the Session already on screen. */
     function OpenAsideMenuItem({ sessionId, useMenuOpenState, useSessionRetainInfo, openAsAside, t }) {
       const [, setMenuOpen] = useMenuOpenState();
       const onScreen = typeof useSessionRetainInfo === 'function'
@@ -2368,159 +2365,127 @@ window.__ModuleLoader__.load({
       }, t('menu.openAside'));
     }
 
-    /** Live chip text: the session's current title, not the one captured at open time. */
-    function SessionAsideTabTitle({ useTabInfo, useSessions, t }) {
-      const { tab } = useTabInfo();
-      const sessionId = parseSessionAsideAddress(tab.contentId);
-      const displayTitle = useSessions((state) => (sessionId === undefined ? undefined : state.byId[sessionId]?.displayTitle));
-      if (typeof displayTitle === 'string' && displayTitle !== '') return displayTitle;
-      if (sessionId !== undefined) return sessionId;
-      return t('newSession.label');
+    /**
+     * Find the frame column holding a dragged row: the frame's child that is a
+     * sibling of its overlay layer. Used to keep the target right of the
+     * navigation column that launched the drag.
+     */
+    function frameColumnOf(node) {
+      for (let element = node, parent = node.parentElement; parent !== null; element = parent, parent = parent.parentElement) {
+        if (parent.querySelector(':scope > [data-shell-overlay]') !== null) return element;
+      }
+      return undefined;
     }
 
     /**
-     * The drop surface a session row drag reveals at the right edge: it stands
-     * where the panel will appear, so releasing on it reads as docking there.
-     * @param ctx - Client root carrying sessions and the Sidebar controller.
-     * @param t - locale translator for this bundle's namespace.
-     * @returns the effect cleanup.
+     * Measure every place the dragged Session can land in the on-screen
+     * Session's right Sidebar: each open docked pane, or the collapsed column's
+     * opening rectangle. This is the official placement contract the replacement
+     * overlay has to preserve.
      */
-    function installDropSurface(ctx, t) {
-      const style = document.createElement('style');
-      style.dataset.plugin = PLUGIN_ID;
-      style.textContent = ASIDE_CSS;
-      document.head.append(style);
-
-      const zone = document.createElement('div');
-      zone.setAttribute('data-session-aside-dropzone', '');
-      const card = document.createElement('div');
-      card.setAttribute('data-session-aside-dropcard', '');
-      const glyph = document.createElement('span');
-      glyph.setAttribute('data-session-aside-dropzone-glyph', '');
-      glyph.innerHTML = DROP_GLYPH;
-      const label = document.createElement('span');
-      label.setAttribute('data-session-aside-dropzone-label', '');
-      card.append(glyph, label);
-      zone.append(card);
-
-      /** Session id the surfaced zone would dock, undefined while idle. */
-      let armed;
-
-      /** Place the zone over the expanded panel, else over the space it will take. */
-      const place = () => {
-        const panels = Array.from(document.querySelectorAll('[data-sidebar-right-session]'));
-        const visible = panels.filter((panel) => panel.getBoundingClientRect().height > 120);
-        const panel = visible.find((candidate) => candidate.hasAttribute('data-sidebar-right-open'));
-        const floor = visible[0]?.getBoundingClientRect();
-        const top = floor === undefined ? 0 : Math.round(floor.top);
-        const bottom = floor === undefined ? 0 : Math.round(window.innerHeight - floor.bottom);
-        let left = 'auto';
-        let right = '0px';
-        let width = 'min(340px, 32vw)';
-        const dock = panel?.querySelector('[data-dockkit-host="dock"]') ?? panel;
-        const rect = dock?.getBoundingClientRect();
-        if (rect !== undefined && rect.width >= 140 && rect.height >= 160) {
-          left = `${Math.round(rect.left)}px`;
-          right = 'auto';
-          width = `${Math.round(rect.width)}px`;
-          zone.removeAttribute('data-floating');
-        } else {
-          // No panel to stand on: the zone floats on the edge it will open into,
-          // and draws itself as that panel's open left edge.
-          zone.setAttribute('data-floating', '');
+    function dropTargets(doc, onScreen, column) {
+      const inset = Math.round(column?.getBoundingClientRect().right ?? 0);
+      const panel = [...doc.querySelectorAll('[data-sidebar-right-panel]')]
+        .find((element) => element.getAttribute('data-sidebar-right-session') === onScreen);
+      if (panel?.hasAttribute('data-sidebar-right-open') === true) {
+        const panes = [...panel.querySelectorAll('[data-dockkit-pane]')].flatMap((pane) => {
+          const rect = pane.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0
+            ? [{ paneId: pane.getAttribute('data-dockkit-pane'), rect }]
+            : [];
+        });
+        if (panes.length > 0) {
+          return panes.map(({ paneId, rect }) => ({
+            paneId,
+            left: Math.round(rect.left),
+            top: Math.round(rect.top),
+            width: Math.round(rect.width),
+            height: Math.round(rect.height)
+          }));
         }
-        zone.style.inset = 'auto';
-        zone.style.left = left;
-        zone.style.right = right;
-        zone.style.top = `${top}px`;
-        zone.style.bottom = `${bottom}px`;
-        zone.style.width = width;
-      };
+      }
+      // A collapsed panel keeps its resolved width; zero means it cannot fit beside the conversation.
+      const viewport = doc.documentElement.clientWidth;
+      const width = Math.round(panel?.getBoundingClientRect().width ?? 0);
+      const left = Math.max(inset, width > 0 ? viewport - width : inset);
+      const top = Math.round(column?.getBoundingClientRect().top ?? 0);
+      return [{ left, top, width: Math.max(0, viewport - left), height: Math.max(0, doc.documentElement.clientHeight - top) }];
+    }
 
-      const disarm = () => {
-        armed = undefined;
-        zone.removeAttribute('data-armed');
-        zone.removeAttribute('data-over');
+    /**
+     * Track Session rows dragged from the left list while another Session is on
+     * screen. The row publishes the official `application/x-dsh-session` MIME;
+     * this store feeds Atelier's replacement overlay.
+     */
+    function trackSessionDrags(doc, mounted) {
+      let current;
+      const listeners = new Set();
+      const publish = (next) => {
+        if (next === current) return;
+        current = next;
+        for (const listener of listeners) listener();
       };
-
-      const onDragStart = (event) => {
-        const target = event.target;
-        if (!(target instanceof Element)) return;
-        const row = target.closest(ROW_SELECTOR);
-        if (row === null) return;
-        const sessionId = rowSessionId(row);
-        if (sessionId === undefined) return;
-        // The session on screen is not a second view of itself.
-        if (isSessionOnScreen(ctx.sessions, sessionId)) {
-          disarm();
+      // The row's React handler has set the drag data by the time dragstart bubbles here.
+      const start = (event) => {
+        const id = event.dataTransfer?.getData(OFFICIAL_SESSION_DRAG_TYPE);
+        const onScreen = mounted();
+        if (id === undefined || id === '' || onScreen === undefined || onScreen === id) {
+          publish(undefined);
           return;
         }
-        armed = sessionId;
-        label.textContent = t('drop.label');
-        place();
-        zone.setAttribute('data-armed', '');
+        publish({ sessionId: id, targets: dropTargets(doc, onScreen, frameColumnOf(event.target)) });
       };
-
-      const onDragEnd = () => {
-        disarm();
-      };
-
-      const onZoneOver = (event) => {
-        if (armed === undefined) return;
-        event.preventDefault();
-        if (event.dataTransfer !== null) event.dataTransfer.dropEffect = 'move';
-        zone.setAttribute('data-over', '');
-      };
-
-      const onZoneEnter = (event) => {
-        if (armed === undefined) return;
-        onZoneOver(event);
-        place();
-      };
-
-      const onZoneLeave = (event) => {
-        if (armed === undefined) return;
-        const next = event.relatedTarget;
-        if (next instanceof Node && zone.contains(next)) return;
-        zone.removeAttribute('data-over');
-      };
-
-      const onZoneDrop = (event) => {
-        if (armed === undefined) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const sessionId = armed;
-        disarm();
-        openSessionAside(ctx, sessionId);
-      };
-
-      zone.addEventListener('dragenter', onZoneEnter);
-      zone.addEventListener('dragover', onZoneOver);
-      zone.addEventListener('dragleave', onZoneLeave);
-      zone.addEventListener('drop', onZoneDrop);
-      document.addEventListener('dragstart', onDragStart);
-      document.addEventListener('dragend', onDragEnd);
-      document.addEventListener('drop', onDragEnd);
-      document.body.append(zone);
-
-      return () => {
-        zone.removeEventListener('dragenter', onZoneEnter);
-        zone.removeEventListener('dragover', onZoneOver);
-        zone.removeEventListener('dragleave', onZoneLeave);
-        zone.removeEventListener('drop', onZoneDrop);
-        document.removeEventListener('dragstart', onDragStart);
-        document.removeEventListener('dragend', onDragEnd);
-        document.removeEventListener('drop', onDragEnd);
-        zone.remove();
-        style.remove();
+      const end = () => { publish(undefined); };
+      // A source row unmounted mid-drag fires dragend on a detached node; the first
+      // button-free mouse move after the drag clears the zone instead.
+      const move = (event) => { if (event.buttons === 0) end(); };
+      doc.addEventListener('dragstart', start);
+      doc.addEventListener('dragend', end);
+      doc.addEventListener('drop', end);
+      doc.addEventListener('mousemove', move);
+      return {
+        source: {
+          getSnapshot: () => current,
+          subscribe: (listener) => {
+            listeners.add(listener);
+            return () => { listeners.delete(listener); };
+          }
+        },
+        dispose: () => {
+          doc.removeEventListener('dragstart', start);
+          doc.removeEventListener('dragend', end);
+          doc.removeEventListener('drop', end);
+          doc.removeEventListener('mousemove', move);
+        }
       };
     }
 
     /**
-     * The Workspace a new aside session belongs to: the on-screen session's
+     * Atelier's replacement for the official Session drop target: one DropZone
+     * per landing rectangle, quiet while several are shown so the card names
+     * only the rectangle under the pointer.
+     */
+    function SessionDropOverlay({ useSessionDrag, openAside, t, useDocumentPortal }) {
+      const Portal = useDocumentPortal();
+      const drag = useSessionDrag((value) => value);
+      if (drag === undefined) return null;
+      const icon = h('span', {
+        'data-session-aside-dropzone-glyph': '',
+        dangerouslySetInnerHTML: { __html: DROP_GLYPH }
+      });
+      return h(Portal, null, drag.targets.map((target) => h(primitives.DropZone, {
+        key: `${drag.sessionId}:${target.paneId ?? ''}`,
+        rect: { left: target.left, top: target.top, width: target.width, height: target.height },
+        quiet: drag.targets.length > 1,
+        icon,
+        label: t('drop.label'),
+        onDrop: () => openAside(drag.sessionId, target.paneId)
+      })));
+    }
+
+    /**
+     * The Workspace a new aside Session belongs to: the on-screen Session's
      * first, then the right Sidebar's when the main column shows none.
-     * @param ctx - Client root carrying sessions, workspaces and the Sidebar controller.
-     * @returns the Workspace id, or undefined when neither session resolves one.
      */
     function asideWorkspaceId(ctx) {
       const byId = ctx.sessions.list.getSnapshot().byId;
@@ -2534,12 +2499,8 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Start the session the guide capsule asks for: reuse the Workspace's blank
-     * — the same rule the sidebar's New Session follows — then replace the
-     * seeding page with that session's tab. A reveal of a tab that is already
-     * open elsewhere leaves the seeding page standing, so it closes itself.
-     * @param ctx - Client root carrying sessions, workspaces, uiWorkspace and the Sidebar controller.
-     * @param actions - the seeding tab's own actions.
+     * Start the Session the guide capsule asks for: reuse the Workspace's blank,
+     * then replace the seeding page with the official Sidebar chat address.
      */
     function seedAsideSession(ctx, actions) {
       const workspaceId = asideWorkspaceId(ctx);
@@ -2549,7 +2510,7 @@ window.__ModuleLoader__.load({
       }
       ctx.uiWorkspace.connectWorkspace(workspaceId).then(
         (sessionId) => {
-          actions.openResource(sessionAsideAddress(sessionId), { replaceTab: true });
+          actions.openResource(sidebarChatAddress(sessionId), { replaceTab: true });
           try {
             actions.close();
           } catch (error) {
@@ -2560,27 +2521,36 @@ window.__ModuleLoader__.load({
       );
     }
 
+    /** Install the CSS shared by the active and legacy tab bodies. */
+    function installAsideStyle() {
+      const style = document.createElement('style');
+      style.dataset.plugin = PLUGIN_ID;
+      style.dataset.atelierAside = '';
+      style.textContent = ASIDE_CSS;
+      document.head.append(style);
+      return () => { style.remove(); };
+    }
+
     /**
-     * Register the chat resource owner, its right-Sidebar presentation, the
-     * session-menu entry, and the row-drag drop surface.
-     * @param ctx - Client root carrying sessions, resources, Slots and the Sidebar registries.
-     * @param t - translator for this bundle's locale namespace.
+     * Register Atelier's active implementation for the official Sidebar chat:
+     * the extension tab type and its guide, live title, tab body, its own
+     * embedded conversation presentation, drop target, and session-menu entry.
      */
-    function registerSessionAside(ctx, t) {
-      const sessions = ctx.sessions;
-      ctx.effect(() => ctx.resources.register(sessionAsideResourceProvider(sessions)), 'atelier aside: chat resources');
+    function registerOfficialSidebarChat(ctx, t) {
       ctx.effect(() => ctx.sidebarRightTabs.register({
         id: TAB_TYPE_ID,
-        kind: TAB_KIND,
-        patterns: [`${ADDRESS_PREFIX}**`],
+        kind: OFFICIAL_CHAT_KIND,
+        patterns: [`${OFFICIAL_CHAT_ADDRESS_PREFIX}**`],
         priority: 'extension',
-        canOpen: (address) => parseSessionAsideAddress(address) !== undefined,
+        canOpen: (address) => parseOfficialSidebarChatAddress(address) !== undefined,
         title: (address) => {
-          const sessionId = parseSessionAsideAddress(address);
-          if (sessionId === undefined) return t('tab.titleFallback');
-          const summary = sessions.list.getSnapshot().byId[sessionId];
-          const displayTitle = summary?.displayTitle;
-          return typeof displayTitle === 'string' && displayTitle !== '' ? displayTitle : sessionId;
+          const target = parseOfficialSidebarChatAddress(address);
+          if (target === undefined) return t('tab.titleFallback');
+          const summary = ctx.sessions.list.getSnapshot().byId[target.sessionId];
+          const label = summary?.projectionValues?.subagent?.label;
+          if (typeof label === 'string' && label !== '') return label;
+          if (typeof summary?.displayTitle === 'string' && summary.displayTitle !== '') return summary.displayTitle;
+          return summary === undefined ? target.sessionId : t('newSession.label');
         },
         guide: [{
           id: 'new',
@@ -2589,25 +2559,54 @@ window.__ModuleLoader__.load({
           description: () => t('newSession.description'),
           icon: primitives.IconNewChatOutlineRegular
         }]
-      }), 'atelier aside: sidebar tab type');
+      }), 'atelier aside: official tab takeover');
 
+      const chatInjected = {
+        openWorkspace: (workspaceId, adopt) => ctx.uiWorkspace.openWorkspace(workspaceId, adopt)
+      };
       ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
         name: 'sidebar.right.pane.tab',
         key: TAB_TYPE_ID,
-        children: { [CONVERSATION_SLOT]: { kind: 'single', scope: 'session' } },
         inject: () => ({
           seedAside: (actions) => { seedAsideSession(ctx, actions); }
-        })
-      }, SessionAsideTab)), 'atelier aside: sidebar tab body');
+        }),
+        children: {
+          [REPLACEMENT_CONVERSATION_SLOT]: { kind: 'single', scope: 'session', inject: chatInjected }
+        }
+      }, SidebarChatTab)), 'atelier aside: official tab body');
 
       ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
         name: 'sidebar.right.pane.tab.title',
         key: TAB_TYPE_ID
-      }, SessionAsideTabTitle)), 'atelier aside: sidebar tab title');
+      }, SidebarChatTitle)), 'atelier aside: official tab title');
 
-      ctx.effect(() => ctx.slots.inject(CONVERSATION_SLOT, () => ctx.slots.register({
-        name: CONVERSATION_SLOT
-      }, SessionAsideConversation)), 'atelier aside: sidebar conversation');
+      ctx.effect(() => ctx.slots.inject(REPLACEMENT_CONVERSATION_SLOT, () => ctx.slots.register({
+        name: REPLACEMENT_CONVERSATION_SLOT
+      }, SidebarChatConversation)), 'atelier aside: official conversation');
+
+      ctx.effect(() => {
+        const drags = trackSessionDrags(document, () => ctx.sidebarRight.mounted.getSnapshot());
+        const dispose = ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay',
+          id: OFFICIAL_DROP_ZONE_ID,
+          priority: OFFICIAL_REPLACEMENT_PRIORITY,
+          locale: ASIDE_LOCALE_NS,
+          inject: () => ({
+            hooks: { sessionDrag: drags.source },
+            openAside: (sessionId, paneId) => {
+              // The on-screen Session can leave between dragstart and drop.
+              if (ctx.sidebarRight.mounted.getSnapshot() === undefined) return;
+              ctx.sidebarRight.openResource(sidebarChatAddress(sessionId), paneId === undefined
+                ? { kind: OFFICIAL_CHAT_KIND, destination: 'sidebar' }
+                : { kind: OFFICIAL_CHAT_KIND, paneId });
+            }
+          })
+        }, SessionDropOverlay));
+        return () => {
+          dispose();
+          drags.dispose();
+        };
+      }, 'atelier aside: official drop target');
 
       ctx.effect(() => ctx.slots.inject('sidebar.workspaces.session.menu.item', () => ctx.slots.register({
         name: 'sidebar.workspaces.session.menu.item',
@@ -2619,21 +2618,94 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Aside: the chat resource owner, its right-Sidebar presentation, the
-     * session-menu entry, the row-drag drop surface, and the New-session
-     * capsule on the right Sidebar's guide page. Gated on the Sidebar and
-     * session services; `resources`, `sidebarRightTabs`, `uiWorkspace` and
-     * `workspaces` stay on the inner `ctx.inject` inside
-     * `registerSessionAside`, because only the guide's seeding reads them.
+     * Keep tabs saved by earlier Atelier releases readable. This registers no
+     * guide and no menu entry; new Sessions never receive these identities.
+     */
+    function registerLegacySidebarChat(ctx, t) {
+      ctx.effect(() => ctx.resources.register(legacySidebarChatResourceProvider(ctx.sessions)),
+        'atelier aside: legacy resources');
+      ctx.effect(() => ctx.sidebarRightTabs.register({
+        id: LEGACY_TAB_TYPE_ID,
+        kind: LEGACY_TAB_KIND,
+        patterns: [`${LEGACY_ADDRESS_PREFIX}**`],
+        priority: 'extension',
+        canOpen: (address) => parseLegacySidebarChatAddress(address) !== undefined,
+        title: (address) => {
+          const sessionId = parseLegacySidebarChatAddress(address);
+          if (sessionId === undefined) return t('tab.titleFallback');
+          const summary = ctx.sessions.list.getSnapshot().byId[sessionId];
+          const displayTitle = summary?.displayTitle;
+          return typeof displayTitle === 'string' && displayTitle !== '' ? displayTitle : sessionId;
+        }
+      }), 'atelier aside: legacy tab type');
+
+      ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+        name: 'sidebar.right.pane.tab',
+        key: LEGACY_TAB_TYPE_ID,
+        children: { [LEGACY_CONVERSATION_SLOT]: { kind: 'single', scope: 'session' } },
+        inject: () => ({
+          seedAside: (actions) => { seedAsideSession(ctx, actions); }
+        })
+      }, LegacySidebarChatTab)), 'atelier aside: legacy tab body');
+
+      ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+        name: 'sidebar.right.pane.tab.title',
+        key: LEGACY_TAB_TYPE_ID
+      }, LegacySidebarChatTitle)), 'atelier aside: legacy tab title');
+
+      ctx.effect(() => ctx.slots.inject(LEGACY_CONVERSATION_SLOT, () => ctx.slots.register({
+        name: LEGACY_CONVERSATION_SLOT
+      }, SidebarChatConversation)), 'atelier aside: legacy conversation');
+    }
+
+    /**
+     * The official Sidebar chat is the required carrier. Nothing in aside is
+     * registered until its builtin type is present, so an older host never gets
+     * a takeover without the resource owner behind it.
+     */
+    function installAsideOverOfficialChat(scope, t) {
+      let installed = false;
+      let stopWaiting;
+      const install = () => {
+        if (installed) return;
+        const official = scope.sidebarRightTabs.get?.(OFFICIAL_CHAT_KIND);
+        if (official?.id !== OFFICIAL_CHAT_TYPE_ID) return;
+        installed = true;
+        if (typeof stopWaiting === 'function') stopWaiting();
+        stopWaiting = undefined;
+        registerOfficialSidebarChat(scope, t);
+        try {
+          registerLegacySidebarChat(scope, t);
+        } catch (error) {
+          console.warn(`${PLUGIN_ID}: cannot keep legacy sidebar tabs`, error);
+        }
+      };
+      install();
+      if (!installed && typeof scope.sidebarRightTabs.subscribe === 'function') {
+        stopWaiting = scope.sidebarRightTabs.subscribe(install);
+        scope.effect(() => () => {
+          if (typeof stopWaiting === 'function') stopWaiting();
+          stopWaiting = undefined;
+        }, 'atelier aside: waiting for official Sidebar chat');
+      }
+    }
+
+    /**
+     * Aside: Atelier's replacement implementation over the official Sidebar
+     * chat. Its outer dependencies stay limited to services the menu, style and
+     * registry probe read; the takeover waits for the official type's presence.
      *
      * @param ctx - the Client root context.
      */
     function applyAside(ctx) {
       ctx.inject(['sessions', 'slots', 'locale', 'sidebarRight'], (scoped) => {
-        scoped.effect(() => scoped.locale.register(ASIDE_LOCALE_NS, { zh: ASIDE_ZH, en: ASIDE_EN }), 'atelier aside: dictionaries');
+        scoped.effect(() => scoped.locale.register(ASIDE_LOCALE_NS, { zh: ASIDE_ZH, en: ASIDE_EN }),
+          'atelier aside: dictionaries');
+        scoped.effect(() => installAsideStyle(), 'atelier aside: styles');
         const t = scoped.locale.bind(ASIDE_LOCALE_NS);
-        scoped.inject(['resources', 'sidebarRightTabs', 'uiWorkspace', 'workspaces'], (scope) => registerSessionAside(scope, t));
-        scoped.effect(() => installDropSurface(scoped, t), 'atelier aside: drop surface');
+        scoped.inject(['resources', 'sidebarRightTabs', 'uiWorkspace', 'workspaces'], (scope) => {
+          installAsideOverOfficialChat(scope, t);
+        });
       });
     }
 
