@@ -2464,6 +2464,16 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Official dockkit places a host cell per tab (and a placeholder per empty
+     * pane) inside the dock layout. Measure that container rather than the
+     * first cell: a hidden tab or a narrow first pane must not mask the dock.
+     */
+    function measuredDockRect(panel) {
+      const cell = panel.querySelector('[data-dockkit-host="dock"], [data-dockkit-empty]');
+      return cell?.parentElement?.getBoundingClientRect() ?? panel.getBoundingClientRect();
+    }
+
+    /**
      * Measure every place the dragged Session can land in the on-screen
      * Session's right Sidebar: each measurable open pane, the measured dock, or
      * the original narrow guide at the right edge. A hidden panel keeps its last
@@ -2480,8 +2490,7 @@ window.__ModuleLoader__.load({
       const panel = visible.find(({ panel }) => panel.getAttribute('data-sidebar-right-session') === onScreen
         && panel.hasAttribute('data-sidebar-right-open'))?.panel;
       if (panel !== undefined) {
-        const dock = panel.querySelector('[data-dockkit-host="dock"]') ?? panel;
-        const dockRect = dock.getBoundingClientRect();
+        const dockRect = measuredDockRect(panel);
         if (dockRect.width >= MEASURABLE_DOCK_MIN_WIDTH && dockRect.height >= MEASURABLE_DOCK_MIN_HEIGHT) {
           // The baseline gate applies to the whole dock. A real split partitions
           // that covered rectangle, including panes narrower than the gate.
