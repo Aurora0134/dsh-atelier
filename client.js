@@ -2240,6 +2240,12 @@ window.__ModuleLoader__.load({
     /** Guide capsule order: after the shipped files (10), terminal (20) and browser (30) entries. */
     const GUIDE_ENTRY_ORDER = 40;
 
+    /** Original drop-surface fit rules: a narrow edge guide, else a measurable dock. */
+    const COLLAPSED_DROP_WIDTH = 'min(340px, 32vw)';
+    const VISIBLE_PANEL_MIN_HEIGHT = 120;
+    const MEASURABLE_DOCK_MIN_WIDTH = 140;
+    const MEASURABLE_DOCK_MIN_HEIGHT = 160;
+
     /** Canonical official address for one root Session opened in the right Sidebar. */
     function sidebarChatAddress(sessionId) {
       return `${OFFICIAL_CHAT_ADDRESS_PREFIX}${encodeURIComponent(sessionId)}`;
@@ -2374,63 +2380,71 @@ window.__ModuleLoader__.load({
       }, { slots: { views: FixedChatConversationView } });
     }
 
-    /** Atelier's active official-kind body; the official resource payload supplies the retained reference. */
-    function SidebarChatTab({ useResource, useTabInfo, SessionProvider, renderSlot, seedAside, conversationSlot }) {
+    /** Shared body for the official kind and its legacy address; the resource supplies the retained reference. */
+    function SidebarChatBody({
+      useResource, useTabInfo, SessionProvider, renderSlot, seedAside, conversationSlot, parseAddress, marker
+    }) {
       const { tab } = useTabInfo();
-      const target = parseOfficialSidebarChatAddress(tab.contentId);
+      const target = parseAddress(tab.contentId);
       const resource = useResource(tab.contentId);
       React.useLayoutEffect(() => {
         if (target !== undefined) return;
         seedAside(tab.actions);
       }, []);
       if (target === undefined) return null;
-      return h('div', { 'data-session-aside-tab': '', 'data-session-aside-official': '' },
+      return h('div', { 'data-session-aside-tab': '', [marker]: '' },
         resource.value === undefined
           ? null
           : h(SessionProvider, { session: resource.value.reference }, renderSlot(conversationSlot, {})));
     }
 
-    /** Live chip text for both a root Session and a subagent, following the official title precedence. */
-    function SidebarChatTitle({ useTabInfo, useSessions, t }) {
-      const { tab } = useTabInfo();
-      const target = parseOfficialSidebarChatAddress(tab.contentId);
-      const summary = useSessions((state) => (target === undefined ? undefined : state.byId[target.sessionId]));
-      if (target !== undefined) {
-        if (summary !== undefined) {
-          const label = summary.projectionValues?.subagent?.label;
-          if (typeof label === 'string' && label !== '') return label;
-          if (typeof summary.displayTitle === 'string' && summary.displayTitle !== '') return summary.displayTitle;
-          return t('newSession.label');
-        }
-        return target.sessionId;
-      }
-      return t('tab.titleFallback');
+    /** Atelier's active official-kind body. */
+    function SidebarChatTab(props) {
+      return h(SidebarChatBody, {
+        ...props,
+        parseAddress: parseOfficialSidebarChatAddress,
+        marker: 'data-session-aside-official'
+      });
     }
 
     /** Legacy body: only an old saved address or seeding placeholder reaches it. */
-    function LegacySidebarChatTab({ useResource, useTabInfo, SessionProvider, renderSlot, seedAside }) {
+    function LegacySidebarChatTab(props) {
+      return h(SidebarChatBody, {
+        ...props,
+        parseAddress: parseLegacySidebarChatAddress,
+        marker: 'data-session-aside-legacy',
+        conversationSlot: LEGACY_CONVERSATION_SLOT
+      });
+    }
+
+    /** Shared title precedence; only the official kind has subagent labels and a New-session fallback. */
+    function SidebarChatTitleBody({ useTabInfo, useSessions, t, parseAddress, preferSubagentLabel }) {
       const { tab } = useTabInfo();
-      const sessionId = parseLegacySidebarChatAddress(tab.contentId);
-      const resource = useResource(tab.contentId);
-      React.useLayoutEffect(() => {
-        if (sessionId !== undefined) return;
-        seedAside(tab.actions);
-      }, []);
-      if (sessionId === undefined) return null;
-      return h('div', { 'data-session-aside-tab': '', 'data-session-aside-legacy': '' },
-        resource.value === undefined
-          ? null
-          : h(SessionProvider, { session: resource.value.reference }, renderSlot(LEGACY_CONVERSATION_SLOT, {})));
+      const target = parseAddress(tab.contentId);
+      const sessionId = typeof target === 'string' ? target : target?.sessionId;
+      const summary = useSessions((state) => (sessionId === undefined ? undefined : state.byId[sessionId]));
+      if (sessionId === undefined) return t('tab.titleFallback');
+      if (preferSubagentLabel) {
+        const label = summary?.projectionValues?.subagent?.label;
+        if (typeof label === 'string' && label !== '') return label;
+      }
+      if (typeof summary?.displayTitle === 'string' && summary.displayTitle !== '') return summary.displayTitle;
+      if (!preferSubagentLabel) return sessionId;
+      return summary === undefined ? sessionId : t('newSession.label');
+    }
+
+    /** Live chip text for both a root Session and a subagent, following the official title precedence. */
+    function SidebarChatTitle(props) {
+      return h(SidebarChatTitleBody, { ...props, parseAddress: parseOfficialSidebarChatAddress, preferSubagentLabel: true });
     }
 
     /** Legacy live chip text for an Atelier address saved by an earlier release. */
-    function LegacySidebarChatTitle({ useTabInfo, useSessions, t }) {
-      const { tab } = useTabInfo();
-      const sessionId = parseLegacySidebarChatAddress(tab.contentId);
-      const displayTitle = useSessions((state) => (sessionId === undefined ? undefined : state.byId[sessionId]?.displayTitle));
-      if (typeof displayTitle === 'string' && displayTitle !== '') return displayTitle;
-      if (sessionId !== undefined) return sessionId;
-      return t('tab.titleFallback');
+    function LegacySidebarChatTitle(props) {
+      return h(SidebarChatTitleBody, {
+        ...props,
+        parseAddress: parseLegacySidebarChatAddress,
+        preferSubagentLabel: false
+      });
     }
 
     /** One row in a Session's "..." menu; absent for the Session already on screen. */
@@ -2450,49 +2464,44 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Find the frame column holding a dragged row: the frame's child that is a
-     * sibling of its overlay layer. Used to keep the target right of the
-     * navigation column that launched the drag.
-     */
-    function frameColumnOf(node) {
-      for (let element = node, parent = node.parentElement; parent !== null; element = parent, parent = parent.parentElement) {
-        if (parent.querySelector(':scope > [data-shell-overlay]') !== null) return element;
-      }
-      return undefined;
-    }
-
-    /**
      * Measure every place the dragged Session can land in the on-screen
-     * Session's right Sidebar: each open docked pane, or the collapsed column's
-     * opening rectangle. This is the official placement contract the replacement
-     * overlay has to preserve.
+     * Session's right Sidebar: each measurable open pane, the measured dock, or
+     * the original narrow guide at the right edge. A hidden panel keeps its last
+     * open rectangle, so only the measured floor and an open panel may size a target.
      */
-    function dropTargets(doc, onScreen, column) {
-      const panel = [...doc.querySelectorAll('[data-sidebar-right-panel]')]
-        .find((element) => element.getAttribute('data-sidebar-right-session') === onScreen);
-      if (panel?.hasAttribute('data-sidebar-right-open') === true) {
+    function dropTargets(doc, onScreen) {
+      const visible = [...doc.querySelectorAll('[data-sidebar-right-session]')]
+        .map((panel) => ({ panel, rect: panel.getBoundingClientRect() }))
+        .filter(({ rect }) => rect.height > VISIBLE_PANEL_MIN_HEIGHT);
+      const floor = visible[0]?.rect;
+      const viewHeight = doc.defaultView?.innerHeight ?? doc.documentElement.clientHeight;
+      const top = Math.round(floor?.top ?? 0);
+      const bottom = floor === undefined ? 0 : Math.round(viewHeight - floor.bottom) || 0;
+      const panel = visible.find(({ panel }) => panel.getAttribute('data-sidebar-right-session') === onScreen
+        && panel.hasAttribute('data-sidebar-right-open'))?.panel;
+      if (panel !== undefined) {
         const panes = [...panel.querySelectorAll('[data-dockkit-pane]')].flatMap((pane) => {
           const rect = pane.getBoundingClientRect();
-          return rect.width > 0 && rect.height > 0
-            ? [{ paneId: pane.getAttribute('data-dockkit-pane'), rect }]
+          return rect.width >= MEASURABLE_DOCK_MIN_WIDTH && rect.height >= MEASURABLE_DOCK_MIN_HEIGHT
+            ? [{
+              paneId: pane.getAttribute('data-dockkit-pane'),
+              style: {
+                left: Math.round(rect.left),
+                top: Math.round(rect.top),
+                width: Math.round(rect.width),
+                height: Math.round(rect.height)
+              }
+            }]
             : [];
         });
-        if (panes.length > 0) {
-          return panes.map(({ paneId, rect }) => ({
-            paneId,
-            left: Math.round(rect.left),
-            top: Math.round(rect.top),
-            width: Math.round(rect.width),
-            height: Math.round(rect.height)
-          }));
+        if (panes.length > 0) return panes;
+        const dock = panel.querySelector('[data-dockkit-host="dock"]') ?? panel;
+        const rect = dock.getBoundingClientRect();
+        if (rect.width >= MEASURABLE_DOCK_MIN_WIDTH && rect.height >= MEASURABLE_DOCK_MIN_HEIGHT) {
+          return [{ floating: false, style: { left: Math.round(rect.left), top, width: Math.round(rect.width), bottom } }];
         }
       }
-      // A hidden panel retains its last open width. The collapsed guide is the
-      // narrow opening at the window's right edge, as it was before the panel opened.
-      const viewport = doc.documentElement.clientWidth;
-      const width = Math.min(340, viewport * 0.32);
-      const top = Math.round(column?.getBoundingClientRect().top ?? 0);
-      return [{ left: viewport - width, top, width, height: Math.max(0, doc.documentElement.clientHeight - top) }];
+      return [{ floating: true, style: { top, right: 0, bottom, width: COLLAPSED_DROP_WIDTH } }];
     }
 
     /**
@@ -2516,7 +2525,7 @@ window.__ModuleLoader__.load({
           publish(undefined);
           return;
         }
-        publish({ sessionId: id, targets: dropTargets(doc, onScreen, frameColumnOf(event.target)) });
+        publish({ sessionId: id, targets: dropTargets(doc, onScreen) });
       };
       const end = () => { publish(undefined); };
       // A source row unmounted mid-drag fires dragend on a detached node; the first
@@ -2564,8 +2573,8 @@ window.__ModuleLoader__.load({
         key: `${drag.sessionId}:${target.paneId ?? ''}`,
         'data-session-aside-dropzone': '',
         'data-quiet': quiet || undefined,
-        'data-floating': (target.paneId === undefined) || undefined,
-        style: { left: target.left, top: target.top, width: target.width, height: target.height },
+        'data-floating': target.floating || undefined,
+        style: target.style,
         onDragEnter: (event) => accept(event, true),
         onDragOver: (event) => accept(event, true),
         onDragLeave: (event) => {
